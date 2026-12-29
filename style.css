@@ -1200,6 +1200,23 @@ body {
   color: var(--neon-emerald);
 }
 
+.playing-hud__tide {
+  padding: 0.34rem 0.78rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(56, 228, 255, 0.55);
+  background: rgba(16, 42, 68, 0.85);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--neon-cyan);
+}
+
+.playing-hud__tide.is-ebb {
+  border-color: rgba(255, 92, 168, 0.65);
+  background: rgba(74, 20, 56, 0.88);
+  color: var(--neon-magenta);
+}
+
 .tutorial-banner {
   padding: 0.48rem 0.78rem;
   border-radius: 10px;

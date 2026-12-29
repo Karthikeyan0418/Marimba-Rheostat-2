@@ -29,6 +29,7 @@
     const introMeta = document.getElementById("introMeta");
     const playingStageLabel = document.getElementById("playingStageLabel");
     const playingGoalBadge = document.getElementById("playingGoalBadge");
+    const playingTideBadge = document.getElementById("playingTideBadge");
     const tutorialBanner = document.getElementById("tutorialBanner");
     const conveyorControls = document.getElementById("conveyorControls");
     const conveyorLaneList = document.getElementById("conveyorLaneList");
@@ -289,6 +290,18 @@
           playingGoalBadge.textContent = "GOAL " + tel.goal.current + "/" + tel.goal.target;
         } else {
           playingGoalBadge.hidden = true;
+        }
+      }
+      if (playingTideBadge && engine.getConveyorSnapshot) {
+        const snap = engine.getConveyorSnapshot();
+        if (snap.tide) {
+          playingTideBadge.hidden = false;
+          playingTideBadge.textContent = snap.tide === "EBB" ? "TIDE: EBB ←" : "TIDE: FLOOD →";
+          if (playingTideBadge.classList) {
+            playingTideBadge.classList.toggle("is-ebb", snap.tide === "EBB");
+          }
+        } else {
+          playingTideBadge.hidden = true;
         }
       }
       if (tutorialBanner) {

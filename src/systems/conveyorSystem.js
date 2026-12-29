@@ -17,6 +17,8 @@
     let lanes = new Map();
     let obstacles = [];
     let levelBpm = 96;
+    let tideCycle = null;
+    let currentTide = "FLOOD";
     let spawnQueue = [];
     let activeBeads = [];
     let levelTimeSec = 0;
@@ -112,6 +114,8 @@
 
       levelBpm = levelConfig.bpm || 96;
       secPerBeat = 60 / levelBpm;
+      tideCycle = levelConfig.tideCycle || null;
+      currentTide = "FLOOD";
       obstacles = Array.isArray(levelConfig.obstacles) ? levelConfig.obstacles.slice() : [];
 
       levelConfig.conveyors.forEach(function (laneCfg) {
@@ -246,6 +250,22 @@
       const clockTimeSec = typeof ctx.timeSec === "number" ? ctx.timeSec : levelTimeSec;
 
       levelTimeSec += dt;
+
+      // 0. Optional rhythmic Ebb & Flood tide reversal cycle
+      if (tideCycle && tideCycle.periodBeats > 0) {
+        const periodSec = tideCycle.periodBeats * secPerBeat;
+        const phase = (levelTimeSec % periodSec) / periodSec;
+        const nextTide = phase >= (1 - (tideCycle.ebbRatio || 0.25)) ? "EBB" : "FLOOD";
+        if (nextTide !== currentTide) {
+          currentTide = nextTide;
+          const targetDir = currentTide === "EBB" ? -1 : 1;
+          lanes.forEach(function (lane) {
+            if (lane.allowReverse !== false) {
+              lane.direction = targetDir;
+            }
+          });
+        }
+      }
 
       // 1. Smoothly advance every conveyor belt's continuous scroll phase
       lanes.forEach(function (lane) {
@@ -491,6 +511,7 @@
       return {
         levelTimeSec: levelTimeSec,
         globalSpeedMult: globalSpeedMult,
+        tide: tideCycle ? currentTide : null,
         laneCount: lanes.size,
         queuedBeadCount: spawnQueue.length,
         activeBeadCount: activeBeads.length,

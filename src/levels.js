@@ -87,11 +87,20 @@
     {
       id: "level-2",
       index: 2,
-      name: "Brass Rail",
+      name: "Dual Currents",
       bpm: 96,
       timeSignature: [4, 4],
       durationBeats: 32,
-      integrityMax: 5,
+      integrityMax: 4,
+      tideCycle: {
+        periodBeats: 16,
+        ebbRatio: 0.25, // 12 beats FLOOD ->, 4 beats EBB <-
+      },
+      objective: {
+        targetHits: 10,
+        description: "Land 10 tuned hits across both currents",
+      },
+      tutorialHint: "Dual Currents: Tune nodes [1]–[3] across both lanes. Watch the Ebb & Flood tide reversals and timed gate!",
       starThresholds: { one: 0.6, two: 0.8, three: 0.94 },
       conveyors: [
         {
@@ -103,8 +112,8 @@
           ],
           speedPxPerSec: 130,
           spawnPattern: [
-            { beat: 2, charge: 0.9, targetBand: [0.42, 0.6], note: "D4" },
-            { beat: 8, charge: 0.95, targetBand: [0.42, 0.6], note: "F#4" },
+            { beat: 1, charge: 0.9, targetBand: [0.42, 0.62], note: "D4" },
+            { beat: 6, charge: 0.95, targetBand: [0.42, 0.62], note: "F#4" },
           ],
           marimbaBar: {
             x: 836,
@@ -113,8 +122,8 @@
             height: 100,
             note: "D4",
             frequencyHz: 293.66,
-            idealCharge: 0.51,
-            tolerance: 0.12,
+            idealCharge: 0.52,
+            tolerance: 0.13,
           },
         },
         {
@@ -126,8 +135,8 @@
           ],
           speedPxPerSec: 130,
           spawnPattern: [
-            { beat: 5, charge: 0.4, targetBand: [0.62, 0.82], note: "A4" },
-            { beat: 11, charge: 0.45, targetBand: [0.62, 0.82], note: "D5" },
+            { beat: 3.5, charge: 0.42, targetBand: [0.6, 0.82], note: "A4" },
+            { beat: 8.5, charge: 0.46, targetBand: [0.6, 0.82], note: "D5" },
           ],
           marimbaBar: {
             x: 836,
@@ -136,8 +145,8 @@
             height: 100,
             note: "A4",
             frequencyHz: 440.0,
-            idealCharge: 0.72,
-            tolerance: 0.12,
+            idealCharge: 0.71,
+            tolerance: 0.13,
           },
         },
       ],
@@ -146,7 +155,7 @@
           id: "node-u1",
           type: "attenuator",
           laneId: "lane-upper",
-          position: { x: 420, y: 195 },
+          position: { x: 380, y: 195 },
           orientation: "vertical",
           initialValue: 0.5,
           step: 0.05,
@@ -160,7 +169,7 @@
           id: "node-l1",
           type: "booster",
           laneId: "lane-lower",
-          position: { x: 520, y: 345 },
+          position: { x: 450, y: 345 },
           orientation: "vertical",
           initialValue: 0.5,
           step: 0.05,
@@ -169,6 +178,20 @@
           maxBoost: 0.8,
           locked: false,
           keyBinding: "2",
+        },
+        {
+          id: "node-l2",
+          type: "attenuator",
+          laneId: "lane-lower",
+          position: { x: 625, y: 345 },
+          orientation: "vertical",
+          initialValue: 0.15,
+          step: 0.05,
+          triggerRadius: 28,
+          interactRadius: 42,
+          maxAttenuation: 0.6,
+          locked: false,
+          keyBinding: "3",
         },
       ],
       obstacles: [
@@ -185,7 +208,7 @@
           laneId: "lane-upper",
           position: { x: 675, y: 195 },
           cycleBeats: 4,
-          openRatio: 0.55,
+          openRatio: 0.58,
           phaseOffset: 0.25,
         },
         {
