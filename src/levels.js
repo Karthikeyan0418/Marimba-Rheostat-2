@@ -394,6 +394,11 @@
       timeSignature: [4, 4],
       durationBeats: 40,
       integrityMax: 4,
+      tideCycle: {
+        periodBeats: 16,
+        warnBeats: 2,
+        ebbRatio: 0.25,
+      },
       starThresholds: { one: 0.65, two: 0.84, three: 0.95 },
       conveyors: [
         {
@@ -533,6 +538,11 @@
       timeSignature: [4, 4],
       durationBeats: 48,
       integrityMax: 5,
+      tideCycle: {
+        periodBeats: 20,
+        warnBeats: 2,
+        ebbRatio: 0.25,
+      },
       starThresholds: { one: 0.68, two: 0.86, three: 0.96 },
       conveyors: [
         {

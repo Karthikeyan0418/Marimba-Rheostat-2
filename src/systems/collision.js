@@ -117,6 +117,9 @@
     if (bead.state && bead.state !== "TRAVELING") {
       return false;
     }
+    if (bead.reversalGraceSec && bead.reversalGraceSec > 0) {
+      return false;
+    }
     if (bead.collidedObstacleIds && bead.collidedObstacleIds.has(obs.id)) {
       return false;
     }

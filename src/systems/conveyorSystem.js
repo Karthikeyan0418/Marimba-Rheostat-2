@@ -19,6 +19,7 @@
     let levelBpm = 96;
     let tideCycle = null;
     let currentTide = "FLOOD";
+    let tideState = { phase: "FLOOD", warning: false, timeRemainingSec: 0 };
     let echoDampener = null;
     let dampenerState = { phase: "IDLE", timeRemainingSec: 0, speedFactor: 1.0 };
     let spawnQueue = [];
@@ -118,6 +119,7 @@
       secPerBeat = 60 / levelBpm;
       tideCycle = levelConfig.tideCycle || null;
       currentTide = "FLOOD";
+      tideState = { phase: "FLOOD", warning: false, timeRemainingSec: 0 };
       echoDampener = levelConfig.echoDampener || null;
       dampenerState = { phase: "IDLE", timeRemainingSec: 0, speedFactor: 1.0 };
       obstacles = Array.isArray(levelConfig.obstacles) ? levelConfig.obstacles.slice() : [];
@@ -251,16 +253,32 @@
       const onDirectionChange = typeof ctx.onDirectionChange === "function" ? ctx.onDirectionChange : null;
       const onBeadReroute = typeof ctx.onBeadReroute === "function" ? ctx.onBeadReroute : null;
       const onObstacleCollision = typeof ctx.onObstacleCollision === "function" ? ctx.onObstacleCollision : null;
+      const onTideChange = typeof ctx.onTideChange === "function" ? ctx.onTideChange : null;
       const clockTimeSec = typeof ctx.timeSec === "number" ? ctx.timeSec : levelTimeSec;
 
       levelTimeSec += dt;
 
-      // 0. Optional rhythmic Ebb & Flood tide reversal cycle
+      // 0. Optional configurable Ebb & Flood tide reversal cycle with pre-shift warning
       if (tideCycle && tideCycle.periodBeats > 0) {
-        const periodSec = tideCycle.periodBeats * secPerBeat;
-        const phase = (levelTimeSec % periodSec) / periodSec;
-        const nextTide = phase >= (1 - (tideCycle.ebbRatio || 0.25)) ? "EBB" : "FLOOD";
+        const periodBeats = tideCycle.periodBeats;
+        const ebbRatio = typeof tideCycle.ebbRatio === "number" ? tideCycle.ebbRatio : 0.25;
+        const warnBeats = typeof tideCycle.warnBeats === "number" ? tideCycle.warnBeats : 2;
+        const floodEndBeat = periodBeats * (1 - ebbRatio);
+        const beatPos = (levelTimeSec / secPerBeat) % periodBeats;
+        const nextTide = beatPos >= floodEndBeat ? "EBB" : "FLOOD";
+
+        const beatsToShift = nextTide === "FLOOD"
+          ? floodEndBeat - beatPos
+          : periodBeats - beatPos;
+
+        tideState = {
+          phase: nextTide,
+          warning: beatsToShift <= warnBeats,
+          timeRemainingSec: Number((beatsToShift * secPerBeat).toFixed(1)),
+        };
+
         if (nextTide !== currentTide) {
+          const prevTide = currentTide;
           currentTide = nextTide;
           const targetDir = currentTide === "EBB" ? -1 : 1;
           lanes.forEach(function (lane) {
@@ -268,6 +286,9 @@
               lane.direction = targetDir;
             }
           });
+          if (onTideChange) {
+            onTideChange(currentTide, prevTide);
+          }
         }
       }
 
@@ -381,11 +402,15 @@
         }
 
         bead.ageSec += dt;
+        if (bead.reversalGraceSec > 0) {
+          bead.reversalGraceSec = Math.max(0, bead.reversalGraceSec - dt);
+        }
 
         // Detect direction flip on this object's lane
         if (bead.direction !== lane.direction) {
           bead.direction = lane.direction;
           bead.reversalCount += 1;
+          bead.reversalGraceSec = 0.22;
           stats.reversals += 1;
           bead.triggeredNodeIds.clear();
           if (onDirectionChange) {
@@ -547,6 +572,7 @@
         levelTimeSec: levelTimeSec,
         globalSpeedMult: globalSpeedMult,
         tide: tideCycle ? currentTide : null,
+        tideState: tideCycle ? Object.assign({}, tideState) : null,
         dampener: echoDampener ? Object.assign({}, dampenerState) : null,
         laneCount: lanes.size,
         queuedBeadCount: spawnQueue.length,

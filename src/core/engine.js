@@ -314,6 +314,10 @@
           audio.playEvent("switch");
           emitChange("direction");
         },
+        onTideChange: function () {
+          audio.playEvent("switch");
+          emitChange("tide");
+        },
         onBeadReroute: function (fromLane, toLane, bead, node) {
           renderer.notifyBeadReroute(fromLane, toLane, bead, node);
           audio.playEvent("switch");

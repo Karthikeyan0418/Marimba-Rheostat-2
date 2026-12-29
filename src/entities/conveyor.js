@@ -126,6 +126,7 @@
       ageSec: 0,
       rerouteCount: 0,
       reversalCount: 0,
+      reversalGraceSec: 0,
       trail: [],
       triggeredNodeIds: new Set(),
       collidedObstacleIds: new Set(),

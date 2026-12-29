@@ -295,11 +295,15 @@
       }
       if (playingTideBadge && engine.getConveyorSnapshot) {
         const snap = engine.getConveyorSnapshot();
-        if (snap.tide) {
+        if (snap.tideState) {
           playingTideBadge.hidden = false;
-          playingTideBadge.textContent = snap.tide === "EBB" ? "TIDE: EBB ←" : "TIDE: FLOOD →";
+          if (snap.tideState.warning) {
+            playingTideBadge.textContent = "TIDE SHIFT " + snap.tideState.timeRemainingSec.toFixed(1) + "s";
+          } else {
+            playingTideBadge.textContent = snap.tideState.phase === "EBB" ? "TIDE: EBB ←" : "TIDE: FLOOD →";
+          }
           if (playingTideBadge.classList) {
-            playingTideBadge.classList.toggle("is-ebb", snap.tide === "EBB");
+            playingTideBadge.classList.toggle("is-ebb", snap.tideState.phase === "EBB");
           }
         } else {
           playingTideBadge.hidden = true;

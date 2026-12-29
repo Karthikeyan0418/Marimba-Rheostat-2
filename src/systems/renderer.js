@@ -1560,6 +1560,23 @@
         });
         ctx.restore();
       }
+
+      // Configurable Ebb & Flood Tide visual indicator
+      const tideInfo = rc.snapshot && rc.snapshot.conveyor && rc.snapshot.conveyor.tideState;
+      if (tideInfo && rc.state === NS.GameState.PLAYING) {
+        const isEbb = tideInfo.phase === "EBB";
+        const tideColor = tideInfo.warning ? theme.neonGold : (isEbb ? theme.neonMagenta : theme.neonCyan);
+        const tideText = tideInfo.warning
+          ? "TIDE SHIFT IN " + tideInfo.timeRemainingSec.toFixed(1) + "s"
+          : (isEbb ? "TIDE: EBB ←" : "TIDE: FLOOD →");
+        U.drawGlassBadge(ctx, width - 110, 34, tideText, {
+          borderColor: tideColor,
+          textColor: tideColor,
+          minWidth: 164,
+          height: 24,
+          font: '800 10px ui-monospace, Menlo, Consolas, monospace',
+        });
+      }
     }
 
     // Core ordered render pipeline
