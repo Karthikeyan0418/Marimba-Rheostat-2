@@ -167,6 +167,7 @@
       finalizeLevel: finalizeLevel,
       getMultiplier: getMultiplier,
       getAccuracy: computeAccuracy,
+      getTunedHits: function () { return run.counts.PERFECT + run.counts.GOOD; },
       isFailed: function () { return run.integrity <= 0; },
       getRunSnapshot: function () { return Object.assign({}, run, { multiplier: getMultiplier() }); },
       getSavedProgress: getSavedProgress,

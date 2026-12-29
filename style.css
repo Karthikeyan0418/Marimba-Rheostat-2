@@ -1182,6 +1182,46 @@ body {
   color: var(--status-error);
 }
 
+.playing-hud__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.playing-hud__goal {
+  padding: 0.34rem 0.78rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(44, 230, 155, 0.55);
+  background: rgba(16, 56, 48, 0.85);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--neon-emerald);
+}
+
+.tutorial-banner {
+  padding: 0.48rem 0.78rem;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 228, 255, 0.36);
+  background: rgba(20, 32, 62, 0.72);
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #dff8ff;
+}
+
+.menu-kicker--win {
+  color: var(--neon-emerald);
+}
+
+.win-stars {
+  margin-top: 0.4rem;
+  font-size: 1.6rem;
+  letter-spacing: 0.2em;
+  color: var(--brass-bright);
+  text-shadow: 0 0 18px rgba(255, 209, 102, 0.55);
+}
+
 .gameover-stats {
   display: flex;
   flex-wrap: wrap;

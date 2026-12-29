@@ -73,6 +73,7 @@
       const run = progression.getRunSnapshot();
       const accuracy = progression.getAccuracy();
       const tracking = conveyorSystem.getTrackingStats();
+      const targetHits = currentLevel && currentLevel.objective ? currentLevel.objective.targetHits : 0;
       const activeNode = nodes.find(function (n) { return n.id === selectedNodeId; }) || nodes[0] || null;
       return {
         score: run.score,
@@ -82,6 +83,11 @@
         integrity: run.integrity,
         integrityMax: run.integrityMax,
         collisions: run.collisions || 0,
+        goal: targetHits > 0 ? {
+          current: progression.getTunedHits(),
+          target: targetHits,
+          description: currentLevel.objective.description || "",
+        } : null,
         tracking: tracking,
         lastStrike: lastStrike,
         activeNode: activeNode ? {
@@ -342,6 +348,13 @@
           if (lane.marimbaBar) {
             audio.playBarNote(evalRes.struckHz || lane.marimbaBar.frequencyHz, bead.charge, bead.damping);
           }
+          if (currentLevel && currentLevel.objective && progression.getTunedHits() >= currentLevel.objective.targetHits) {
+            const summary = progression.finalizeLevel(currentLevel);
+            audio.playEvent("switch");
+            emitChange("win");
+            fsm.transition(NS.GameState.LEVEL_COMPLETE, summary);
+            return;
+          }
           emitChange("strike");
         },
       });
@@ -440,7 +453,12 @@
         return false;
       }
       loadLevel(currentLevel.id);
-      if (fsm.getCurrent() === NS.GameState.GAME_OVER || fsm.getCurrent() === NS.GameState.LEVEL_COMPLETE) {
+      const curState = fsm.getCurrent();
+      if (curState === NS.GameState.PLAYING) {
+        renderFrame();
+        return true;
+      }
+      if (curState === NS.GameState.GAME_OVER || curState === NS.GameState.LEVEL_COMPLETE || curState === NS.GameState.PAUSED) {
         fsm.transition(NS.GameState.LEVEL_INTRO, { levelId: currentLevel.id });
       }
       return fsm.transition(NS.GameState.PLAYING);

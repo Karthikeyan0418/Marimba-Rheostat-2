@@ -46,6 +46,7 @@
       maxSpeedMult: typeof config.maxSpeedMult === "number" ? config.maxSpeedMult : 2.5,
       speedMultiplier: 1.0,
       direction: config.direction === -1 ? -1 : 1, // 1 = forward, -1 = reverse
+      allowReverse: config.allowReverse !== false,
       phasePx: 0, // Continuous scroll offset updated by dt * velocity
       selected: false,
       hovered: false,

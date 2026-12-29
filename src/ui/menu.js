@@ -28,6 +28,8 @@
     const introTitle = document.getElementById("introTitle");
     const introMeta = document.getElementById("introMeta");
     const playingStageLabel = document.getElementById("playingStageLabel");
+    const playingGoalBadge = document.getElementById("playingGoalBadge");
+    const tutorialBanner = document.getElementById("tutorialBanner");
     const conveyorControls = document.getElementById("conveyorControls");
     const conveyorLaneList = document.getElementById("conveyorLaneList");
     const globalSpeedRange = document.getElementById("globalSpeedRange");
@@ -44,6 +46,10 @@
     const goScore = document.getElementById("goScore");
     const goCollisions = document.getElementById("goCollisions");
     const goAccuracy = document.getElementById("goAccuracy");
+    const winStars = document.getElementById("winStars");
+    const winScore = document.getElementById("winScore");
+    const winAccuracy = document.getElementById("winAccuracy");
+    const winCombo = document.getElementById("winCombo");
 
     let resetArmed = false;
 
@@ -222,12 +228,6 @@
         const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalMult);
         speedText.textContent = Math.round(effSpeed) + " px/s";
 
-        const dirBtn = document.createElement("button");
-        dirBtn.type = "button";
-        dirBtn.className = "dir-btn" + (lane.direction === -1 ? " is-reverse" : "");
-        dirBtn.textContent = lane.direction === -1 ? "← REV" : "FWD →";
-        dirBtn.setAttribute("aria-label", "Toggle direction for lane " + lane.label);
-
         slider.addEventListener("input", function () {
           const nextMult = Number(slider.value) / 100;
           engine.setLaneSpeed(lane.id, nextMult);
@@ -239,17 +239,26 @@
           engine.renderFrame();
         });
 
-        dirBtn.addEventListener("click", function () {
-          const nextDir = engine.toggleLaneDirection(lane.id);
-          dirBtn.textContent = nextDir === -1 ? "← REV" : "FWD →";
-          dirBtn.classList.toggle("is-reverse", nextDir === -1);
-          engine.renderFrame();
-        });
-
         card.appendChild(idTag);
         card.appendChild(slider);
         card.appendChild(speedText);
-        card.appendChild(dirBtn);
+
+        if (lane.allowReverse !== false) {
+          const dirBtn = document.createElement("button");
+          dirBtn.type = "button";
+          dirBtn.className = "dir-btn" + (lane.direction === -1 ? " is-reverse" : "");
+          dirBtn.textContent = lane.direction === -1 ? "← REV" : "FWD →";
+          dirBtn.setAttribute("aria-label", "Toggle direction for lane " + lane.label);
+
+          dirBtn.addEventListener("click", function () {
+            const nextDir = engine.toggleLaneDirection(lane.id);
+            dirBtn.textContent = nextDir === -1 ? "← REV" : "FWD →";
+            dirBtn.classList.toggle("is-reverse", nextDir === -1);
+            engine.renderFrame();
+          });
+          card.appendChild(dirBtn);
+        }
+
         conveyorLaneList.appendChild(card);
       });
     }
@@ -273,6 +282,23 @@
       }
       if (telAccuracy) {
         telAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";
+      }
+      if (playingGoalBadge) {
+        if (tel.goal) {
+          playingGoalBadge.hidden = false;
+          playingGoalBadge.textContent = "GOAL " + tel.goal.current + "/" + tel.goal.target;
+        } else {
+          playingGoalBadge.hidden = true;
+        }
+      }
+      if (tutorialBanner) {
+        const lvl = engine.getCurrentLevel();
+        if (lvl && lvl.tutorialHint) {
+          tutorialBanner.hidden = false;
+          tutorialBanner.textContent = lvl.tutorialHint;
+        } else {
+          tutorialBanner.hidden = true;
+        }
       }
       if (telOrbs && tel.tracking) {
         telOrbs.textContent = tel.tracking.active + " · " + tel.tracking.resolved + " done";
@@ -323,6 +349,16 @@
         if (goScore) goScore.textContent = String(tel.score);
         if (goCollisions) goCollisions.textContent = String(tel.collisions || 0);
         if (goAccuracy) goAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";
+      } else if (state === GameState.LEVEL_COMPLETE && engine.getTelemetrySnapshot) {
+        const tel = engine.getTelemetrySnapshot();
+        const prog = engine.systems.progression.getSavedProgress();
+        const lvl = engine.getCurrentLevel();
+        const saved = lvl && prog.levels && prog.levels[lvl.id];
+        const stars = (saved && saved.stars) || 3;
+        if (winStars) winStars.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+        if (winScore) winScore.textContent = String(tel.score);
+        if (winAccuracy) winAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";
+        if (winCombo) winCombo.textContent = String(engine.systems.progression.getRunSnapshot().maxCombo || 0);
       }
     }
 
@@ -368,6 +404,19 @@
             engine.retryCurrentLevel();
           }
           break;
+        case "next-level": {
+          const cur = engine.getCurrentLevel();
+          const nextIdx = cur ? cur.index + 1 : 2;
+          const nextLvl = NS.LevelRegistry.getByIndex(nextIdx);
+          if (nextLvl) {
+            selectStagePreview(nextLvl.id);
+            renderIntroInfo();
+            engine.transition(GameState.LEVEL_INTRO, { levelId: nextLvl.id });
+          } else {
+            engine.transition(GameState.LEVEL_SELECT);
+          }
+          break;
+        }
         case "back":
           engine.transition(GameState.MENU);
           break;
