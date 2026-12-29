@@ -30,6 +30,7 @@
     const playingStageLabel = document.getElementById("playingStageLabel");
     const playingGoalBadge = document.getElementById("playingGoalBadge");
     const playingTideBadge = document.getElementById("playingTideBadge");
+    const playingDampBadge = document.getElementById("playingDampBadge");
     const tutorialBanner = document.getElementById("tutorialBanner");
     const conveyorControls = document.getElementById("conveyorControls");
     const conveyorLaneList = document.getElementById("conveyorLaneList");
@@ -302,6 +303,24 @@
           }
         } else {
           playingTideBadge.hidden = true;
+        }
+      }
+      if (playingDampBadge && engine.getConveyorSnapshot) {
+        const snap = engine.getConveyorSnapshot();
+        if (snap.dampener) {
+          playingDampBadge.hidden = false;
+          if (snap.dampener.phase === "ACTIVE") {
+            playingDampBadge.textContent = "DAMPENER: ACTIVE " + snap.dampener.timeRemainingSec.toFixed(1) + "s";
+          } else if (snap.dampener.phase === "WARN") {
+            playingDampBadge.textContent = "DAMPENER: WARN " + snap.dampener.timeRemainingSec.toFixed(1) + "s";
+          } else {
+            playingDampBadge.textContent = "DAMPENER: IDLE";
+          }
+          if (playingDampBadge.classList) {
+            playingDampBadge.classList.toggle("is-ebb", snap.dampener.phase === "ACTIVE");
+          }
+        } else {
+          playingDampBadge.hidden = true;
         }
       }
       if (tutorialBanner) {

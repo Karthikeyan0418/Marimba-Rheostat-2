@@ -1534,6 +1534,32 @@
           font: '700 10px ui-monospace, Menlo, Consolas, monospace',
         });
       }
+
+      // Active Echo Dampener visual warning & timing indicator
+      const damp = rc.snapshot && rc.snapshot.conveyor && rc.snapshot.conveyor.dampener;
+      if (damp && damp.phase !== "IDLE") {
+        const isWarn = damp.phase === "WARN";
+        const color = isWarn ? theme.neonGold : theme.neonViolet;
+        const pulse = 0.55 + 0.45 * Math.sin(rc.time * (isWarn ? 10 : 6));
+        const label = isWarn
+          ? "ECHO DAMPENER IN " + damp.timeRemainingSec.toFixed(1) + "s"
+          : "DAMPENER ACTIVE (" + damp.timeRemainingSec.toFixed(1) + "s)";
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = pulse * 0.42;
+        ctx.lineWidth = isWarn ? 4 : 6;
+        ctx.strokeRect(8, 8, width - 16, height - 16);
+        ctx.globalAlpha = 1;
+        U.drawGlassBadge(ctx, width / 2, 34, label, {
+          borderColor: color,
+          textColor: color,
+          minWidth: 210,
+          height: 24,
+          font: '800 11px ui-monospace, Menlo, Consolas, monospace',
+        });
+        ctx.restore();
+      }
     }
 
     // Core ordered render pipeline

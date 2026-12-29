@@ -19,6 +19,8 @@
     let levelBpm = 96;
     let tideCycle = null;
     let currentTide = "FLOOD";
+    let echoDampener = null;
+    let dampenerState = { phase: "IDLE", timeRemainingSec: 0, speedFactor: 1.0 };
     let spawnQueue = [];
     let activeBeads = [];
     let levelTimeSec = 0;
@@ -116,6 +118,8 @@
       secPerBeat = 60 / levelBpm;
       tideCycle = levelConfig.tideCycle || null;
       currentTide = "FLOOD";
+      echoDampener = levelConfig.echoDampener || null;
+      dampenerState = { phase: "IDLE", timeRemainingSec: 0, speedFactor: 1.0 };
       obstacles = Array.isArray(levelConfig.obstacles) ? levelConfig.obstacles.slice() : [];
 
       levelConfig.conveyors.forEach(function (laneCfg) {
@@ -267,9 +271,40 @@
         }
       }
 
+      // 0b. Optional active Echo Dampener warning & active interval
+      if (echoDampener && echoDampener.periodBeats > 0) {
+        const periodBeats = echoDampener.periodBeats;
+        const activeBeats = echoDampener.activeBeats || 4;
+        const warnBeats = echoDampener.warnBeats || 3;
+        const beatPos = (levelTimeSec / secPerBeat) % periodBeats;
+        const activeStart = periodBeats - activeBeats;
+        const warnStart = Math.max(0, activeStart - warnBeats);
+
+        if (beatPos >= activeStart) {
+          dampenerState = {
+            phase: "ACTIVE",
+            timeRemainingSec: Number(((periodBeats - beatPos) * secPerBeat).toFixed(1)),
+            speedFactor: echoDampener.speedFactor || 0.45,
+          };
+        } else if (beatPos >= warnStart) {
+          dampenerState = {
+            phase: "WARN",
+            timeRemainingSec: Number(((activeStart - beatPos) * secPerBeat).toFixed(1)),
+            speedFactor: 1.0,
+          };
+        } else {
+          dampenerState = {
+            phase: "IDLE",
+            timeRemainingSec: Number(((warnStart - beatPos) * secPerBeat).toFixed(1)),
+            speedFactor: 1.0,
+          };
+        }
+      }
+
       // 1. Smoothly advance every conveyor belt's continuous scroll phase
+      const dampFactor = echoDampener ? dampenerState.speedFactor : 1.0;
       lanes.forEach(function (lane) {
-        const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult);
+        const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult) * dampFactor;
         lane.speedPxPerSec = effSpeed;
         lane.phasePx += effSpeed * lane.direction * dt;
       });
@@ -359,7 +394,7 @@
         }
 
         // Smooth velocity interpolation so abrupt slider/preset jumps never snap harshly
-        const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult);
+        const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult) * dampFactor;
         const targetSpeed = effSpeed * lane.direction;
         bead.currentSpeed += (targetSpeed - bead.currentSpeed) * dampingAlpha;
         bead.speed = bead.currentSpeed;
@@ -512,6 +547,7 @@
         levelTimeSec: levelTimeSec,
         globalSpeedMult: globalSpeedMult,
         tide: tideCycle ? currentTide : null,
+        dampener: echoDampener ? Object.assign({}, dampenerState) : null,
         laneCount: lanes.size,
         queuedBeadCount: spawnQueue.length,
         activeBeadCount: activeBeads.length,
