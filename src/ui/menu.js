@@ -56,6 +56,8 @@
     const goCollisions = document.getElementById("goCollisions");
     const goAccuracy = document.getElementById("goAccuracy");
     const winStars = document.getElementById("winStars");
+    const winKicker = document.getElementById("winKicker");
+    const winTitle = document.getElementById("winTitle");
     const winScore = document.getElementById("winScore");
     const winAccuracy = document.getElementById("winAccuracy");
     const winCombo = document.getElementById("winCombo");
@@ -444,6 +446,9 @@
         const lvl = engine.getCurrentLevel();
         const saved = lvl && prog.levels && prog.levels[lvl.id];
         const stars = (saved && saved.stars) || 3;
+        const isCampaignWin = lvl && lvl.index === 3;
+        if (winKicker) winKicker.textContent = isCampaignWin ? "Amphitheater Mastered!" : "Objective Complete";
+        if (winTitle) winTitle.textContent = isCampaignWin ? "You Win!" : "Stage Complete!";
         if (winStars) winStars.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
         if (winScore) winScore.textContent = String(tel.score);
         if (winAccuracy) winAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";

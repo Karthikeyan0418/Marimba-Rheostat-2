@@ -97,8 +97,8 @@
         ebbRatio: 0.25, // 12 beats FLOOD ->, 4 beats EBB <-
       },
       objective: {
-        targetHits: 10,
-        description: "Land 10 tuned hits across both currents",
+        targetHits: 8,
+        description: "Land 8 tuned hits across both currents",
       },
       tutorialHint: "Dual Currents: Tune nodes [1]–[3] across both lanes. Watch the Ebb & Flood tide reversals and timed gate!",
       starThresholds: { one: 0.6, two: 0.8, three: 0.94 },
@@ -123,7 +123,7 @@
             note: "D4",
             frequencyHz: 293.66,
             idealCharge: 0.52,
-            tolerance: 0.13,
+            tolerance: 0.15,
           },
         },
         {
@@ -146,7 +146,7 @@
             note: "A4",
             frequencyHz: 440.0,
             idealCharge: 0.71,
-            tolerance: 0.13,
+            tolerance: 0.15,
           },
         },
       ],
@@ -236,8 +236,8 @@
         speedFactor: 0.45,
       },
       objective: {
-        targetHits: 12,
-        description: "Land 12 tuned hits while enduring Echo Dampener pulses",
+        targetHits: 10,
+        description: "Land 10 tuned hits while enduring Echo Dampener pulses",
       },
       tutorialHint: "Echo Dampeners: Watch for the amber ECHO warning! Active dampener pulses temporarily slow all conveyors.",
       starThresholds: { one: 0.62, two: 0.82, three: 0.94 },
@@ -276,7 +276,7 @@
             note: "E4",
             frequencyHz: 329.63,
             idealCharge: 0.64,
-            tolerance: 0.13,
+            tolerance: 0.15,
           },
         },
         {
@@ -298,7 +298,7 @@
             note: "B4",
             frequencyHz: 493.88,
             idealCharge: 0.56,
-            tolerance: 0.13,
+            tolerance: 0.15,
           },
         },
       ],
