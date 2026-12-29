@@ -38,12 +38,18 @@
     const globalSpeedValue = document.getElementById("globalSpeedValue");
     const speedPresetBtns = Array.from(document.querySelectorAll ? document.querySelectorAll("[data-speed-preset]") : []);
     const telScore = document.getElementById("telScore");
+    const telTime = document.getElementById("telTime");
+    const telDelivered = document.getElementById("telDelivered");
+    const telCollisions = document.getElementById("telCollisions");
+    const telSpeed = document.getElementById("telSpeed");
     const telCombo = document.getElementById("telCombo");
     const telIntegrity = document.getElementById("telIntegrity");
     const telAccuracy = document.getElementById("telAccuracy");
-    const telOrbs = document.getElementById("telOrbs");
     const telPitch = document.getElementById("telPitch");
     const telNode = document.getElementById("telNode");
+    const hudLevelLabel = document.getElementById("hudLevelLabel");
+    const hudProgressFill = document.getElementById("hudProgressFill");
+    const hudStatusMsg = document.getElementById("hudStatusMsg");
     const resetRheostatsBtn = document.getElementById("resetRheostatsBtn");
     const goScore = document.getElementById("goScore");
     const goCollisions = document.getElementById("goCollisions");
@@ -265,13 +271,58 @@
       });
     }
 
-    function syncTelemetryUI() {
+    function formatTime(sec) {
+      const total = Math.max(0, Math.floor(sec || 0));
+      const mins = Math.floor(total / 60);
+      const secs = total % 60;
+      return mins + ":" + (secs < 10 ? "0" + secs : secs);
+    }
+
+    function syncTelemetryUI(reason) {
       if (!engine.getTelemetrySnapshot) {
         return;
       }
       const tel = engine.getTelemetrySnapshot();
+      const lvl = engine.getCurrentLevel();
+      if (hudLevelLabel && lvl) {
+        hudLevelLabel.textContent = "STAGE 0" + lvl.index + " · " + lvl.name.toUpperCase();
+      }
       if (telScore) {
         telScore.textContent = String(tel.score);
+      }
+      if (telTime) {
+        telTime.textContent = formatTime(tel.elapsedSec);
+      }
+      if (telDelivered && tel.tracking) {
+        telDelivered.textContent = tel.goal
+          ? tel.goal.current + "/" + tel.goal.target
+          : String(tel.tracking.resolved || 0);
+      }
+      if (telCollisions) {
+        telCollisions.textContent = String(tel.collisions || 0);
+      }
+      if (telSpeed) {
+        telSpeed.textContent = formatMult(tel.globalSpeedMult || 1) + " (" + (tel.avgSpeedPxPerSec || 0) + " px/s)";
+      }
+      if (hudProgressFill) {
+        const pct = tel.goal && tel.goal.target > 0
+          ? Math.min(100, Math.round((tel.goal.current / tel.goal.target) * 100))
+          : 0;
+        hudProgressFill.style.width = pct + "%";
+      }
+      if (hudStatusMsg) {
+        if (reason === "collision") {
+          hudStatusMsg.textContent = "Obstacle collision! Integrity " + tel.integrity + "/" + tel.integrityMax;
+        } else if (reason === "dampener_locked") {
+          hudStatusMsg.textContent = "Echo Dampener active — rheostats temporarily locked!";
+        } else if (reason === "tide") {
+          const snap = engine.getConveyorSnapshot();
+          hudStatusMsg.textContent = snap.tide === "EBB" ? "Tide reversed: EBB ←" : "Tide restored: FLOOD →";
+        } else if (tel.lastStrike && reason === "strike") {
+          hudStatusMsg.textContent = "Strike " + tel.lastStrike.note + " (" + tel.lastStrike.quality + ")";
+        } else if (lvl && lvl.objective && lvl.objective.description) {
+          hudStatusMsg.textContent = lvl.objective.description;
+        }
       }
       if (telCombo) {
         telCombo.textContent = tel.combo + " (" + formatMult(tel.multiplier) + ")";
@@ -335,9 +386,6 @@
         } else {
           tutorialBanner.hidden = true;
         }
-      }
-      if (telOrbs && tel.tracking) {
-        telOrbs.textContent = tel.tracking.active + " · " + tel.tracking.resolved + " done";
       }
       if (telPitch) {
         if (tel.lastStrike) {
@@ -549,7 +597,7 @@
 
     const unsubscribeChange = typeof engine.subscribeChange === "function"
       ? engine.subscribeChange(function (reason) {
-          syncTelemetryUI();
+          syncTelemetryUI(reason);
           if (reason !== "strike" && reason !== "select" && reason !== "spawn" && reason !== "reroute" && reason !== "direction" && reason !== "collision" && conveyorControls && !conveyorControls.hidden) {
             renderConveyorControls();
           }

@@ -1182,6 +1182,38 @@ body {
   color: var(--status-error);
 }
 
+.hud-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.hud-progress {
+  flex: 1 1 120px;
+  min-width: 90px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(14, 8, 28, 0.85);
+  border: 1px solid rgba(255, 211, 122, 0.25);
+  overflow: hidden;
+}
+
+.hud-progress__fill {
+  width: 0%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--neon-cyan), var(--neon-emerald), var(--neon-gold));
+  transition: width 220ms ease;
+}
+
+.hud-status-msg {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--brass-bright);
+  letter-spacing: 0.03em;
+}
+
 .playing-hud__left {
   display: flex;
   flex-wrap: wrap;

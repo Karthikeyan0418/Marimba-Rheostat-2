@@ -83,6 +83,14 @@
         integrity: run.integrity,
         integrityMax: run.integrityMax,
         collisions: run.collisions || 0,
+        elapsedSec: tracking ? conveyorSystem.getSnapshot().levelTimeSec : 0,
+        globalSpeedMult: conveyorSystem.getGlobalSpeed(),
+        avgSpeedPxPerSec: (function () {
+          const lanes = conveyorSystem.getSnapshot().lanes;
+          if (!lanes.length) return 0;
+          const sum = lanes.reduce(function (acc, l) { return acc + (l.speedPxPerSec || 0); }, 0);
+          return Math.round(sum / lanes.length);
+        })(),
         goal: targetHits > 0 ? {
           current: progression.getTunedHits(),
           target: targetHits,
