@@ -58,6 +58,7 @@
     const winStars = document.getElementById("winStars");
     const winKicker = document.getElementById("winKicker");
     const winTitle = document.getElementById("winTitle");
+    const nextLevelBtn = document.getElementById("nextLevelBtn");
     const winScore = document.getElementById("winScore");
     const winAccuracy = document.getElementById("winAccuracy");
     const winCombo = document.getElementById("winCombo");
@@ -446,9 +447,13 @@
         const lvl = engine.getCurrentLevel();
         const saved = lvl && prog.levels && prog.levels[lvl.id];
         const stars = (saved && saved.stars) || 3;
-        const isCampaignWin = lvl && lvl.index === 3;
-        if (winKicker) winKicker.textContent = isCampaignWin ? "Amphitheater Mastered!" : "Objective Complete";
-        if (winTitle) winTitle.textContent = isCampaignWin ? "You Win!" : "Stage Complete!";
+        const hasNext = Boolean(lvl && NS.LevelRegistry.getByIndex(lvl.index + 1));
+        if (winKicker) winKicker.textContent = hasNext ? "Objective Complete" : "All 5 Stages Complete!";
+        if (winTitle) winTitle.textContent = "LEVEL COMPLETED";
+        if (nextLevelBtn) {
+          nextLevelBtn.disabled = !hasNext;
+          nextLevelBtn.hidden = !hasNext;
+        }
         if (winStars) winStars.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
         if (winScore) winScore.textContent = String(tel.score);
         if (winAccuracy) winAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";

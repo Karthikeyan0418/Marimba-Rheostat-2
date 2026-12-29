@@ -393,7 +393,11 @@
       bpm: 112,
       timeSignature: [4, 4],
       durationBeats: 40,
-      integrityMax: 4,
+      integrityMax: 6,
+      objective: {
+        targetHits: 12,
+        description: "Land 12 tuned hits across both angled currents",
+      },
       tideCycle: {
         periodBeats: 16,
         warnBeats: 2,
@@ -426,7 +430,7 @@
             note: "F4",
             frequencyHz: 349.23,
             idealCharge: 0.72,
-            tolerance: 0.1,
+            tolerance: 0.14,
           },
         },
         {
@@ -454,7 +458,7 @@
             note: "C4",
             frequencyHz: 261.63,
             idealCharge: 0.5,
-            tolerance: 0.1,
+            tolerance: 0.14,
           },
         },
       ],
@@ -515,7 +519,7 @@
           laneId: "lane-top",
           position: { x: 525, y: 210 },
           cycleBeats: 4,
-          openRatio: 0.52,
+          openRatio: 0.68,
           phaseOffset: 0.1,
         },
         {
@@ -524,7 +528,7 @@
           laneId: "lane-bottom",
           position: { x: 695, y: 335 },
           cycleBeats: 4,
-          openRatio: 0.52,
+          openRatio: 0.68,
           phaseOffset: 0.6,
         },
       ],
@@ -537,7 +541,11 @@
       bpm: 120,
       timeSignature: [4, 4],
       durationBeats: 48,
-      integrityMax: 5,
+      integrityMax: 6,
+      objective: {
+        targetHits: 14,
+        description: "Land 14 tuned hits across the Grand Marimba network",
+      },
       tideCycle: {
         periodBeats: 20,
         warnBeats: 2,
@@ -567,7 +575,7 @@
             note: "G5",
             frequencyHz: 783.99,
             idealCharge: 0.55,
-            tolerance: 0.1,
+            tolerance: 0.14,
           },
         },
         {
@@ -606,7 +614,7 @@
             note: "C5",
             frequencyHz: 523.25,
             idealCharge: 0.65,
-            tolerance: 0.1,
+            tolerance: 0.14,
           },
         },
         {
@@ -629,7 +637,7 @@
             note: "A4",
             frequencyHz: 440.0,
             idealCharge: 0.72,
-            tolerance: 0.1,
+            tolerance: 0.14,
           },
         },
       ],
@@ -684,7 +692,7 @@
           laneId: "lane-high",
           position: { x: 670, y: 152 },
           cycleBeats: 4,
-          openRatio: 0.54,
+          openRatio: 0.68,
           phaseOffset: 0.2,
         },
         {
