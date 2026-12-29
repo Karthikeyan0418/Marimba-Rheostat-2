@@ -175,6 +175,13 @@
     return theme.neonMagenta;
   }
 
+  function getSpeedColor(speedMult, theme) {
+    if (speedMult < 0.8) return theme.neonCyan;
+    if (speedMult <= 1.25) return theme.neonEmerald;
+    if (speedMult <= 1.75) return theme.neonGold;
+    return theme.neonMagenta;
+  }
+
   NS.RenderUtils = Object.freeze({
     roundedRectPath: roundedRectPath,
     strokePolyline: strokePolyline,
@@ -184,5 +191,6 @@
     drawSpotlightCone: drawSpotlightCone,
     drawSparkArc: drawSparkArc,
     getChargeColor: getChargeColor,
+    getSpeedColor: getSpeedColor,
   });
 })(window);

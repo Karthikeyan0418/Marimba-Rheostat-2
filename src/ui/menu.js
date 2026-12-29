@@ -28,6 +28,11 @@
     const introTitle = document.getElementById("introTitle");
     const introMeta = document.getElementById("introMeta");
     const playingStageLabel = document.getElementById("playingStageLabel");
+    const conveyorControls = document.getElementById("conveyorControls");
+    const conveyorLaneList = document.getElementById("conveyorLaneList");
+    const globalSpeedRange = document.getElementById("globalSpeedRange");
+    const globalSpeedValue = document.getElementById("globalSpeedValue");
+    const speedPresetBtns = Array.from(document.querySelectorAll ? document.querySelectorAll("[data-speed-preset]") : []);
 
     let resetArmed = false;
 
@@ -156,12 +161,101 @@
       }
     }
 
+    function formatMult(mult) {
+      return Number(mult).toFixed(2).replace(/(\.\d)0$/, "$1") + "×";
+    }
+
+    function syncSpeedPresets(mult) {
+      speedPresetBtns.forEach(function (btn) {
+        const val = Number(btn.getAttribute("data-speed-preset"));
+        btn.classList.toggle("is-active", Math.abs(val - mult) < 0.01);
+      });
+    }
+
+    function renderConveyorControls() {
+      if (!conveyorLaneList || !engine.getConveyorSnapshot) {
+        return;
+      }
+      const snap = engine.getConveyorSnapshot();
+      const globalMult = snap.globalSpeedMult || 1.0;
+
+      if (globalSpeedRange) {
+        globalSpeedRange.value = String(Math.round(globalMult * 100));
+      }
+      if (globalSpeedValue) {
+        globalSpeedValue.textContent = formatMult(globalMult);
+      }
+      syncSpeedPresets(globalMult);
+
+      conveyorLaneList.innerHTML = "";
+      snap.lanes.forEach(function (lane) {
+        const card = document.createElement("div");
+        card.className = "lane-ctrl";
+
+        const idTag = document.createElement("span");
+        idTag.className = "lane-ctrl__id";
+        idTag.textContent = lane.label;
+
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.className = "lane-ctrl__slider";
+        slider.min = String(Math.round((lane.minSpeedMult || 0.25) * 100));
+        slider.max = String(Math.round((lane.maxSpeedMult || 2.5) * 100));
+        slider.step = "5";
+        slider.value = String(Math.round((lane.speedMultiplier || 1) * 100));
+        slider.setAttribute("aria-label", "Speed for lane " + lane.label);
+
+        const speedText = document.createElement("span");
+        speedText.className = "lane-ctrl__speed";
+        speedText.setAttribute("data-lane-speed", lane.id);
+        const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalMult);
+        speedText.textContent = Math.round(effSpeed) + " px/s";
+
+        const dirBtn = document.createElement("button");
+        dirBtn.type = "button";
+        dirBtn.className = "dir-btn" + (lane.direction === -1 ? " is-reverse" : "");
+        dirBtn.textContent = lane.direction === -1 ? "← REV" : "FWD →";
+        dirBtn.setAttribute("aria-label", "Toggle direction for lane " + lane.label);
+
+        slider.addEventListener("input", function () {
+          const nextMult = Number(slider.value) / 100;
+          engine.setLaneSpeed(lane.id, nextMult);
+          const updated = engine.getConveyorSnapshot();
+          const curLane = updated.lanes.find(function (l) { return l.id === lane.id; });
+          if (curLane) {
+            speedText.textContent = Math.round(NS.ConveyorEntity.getEffectiveSpeed(curLane, updated.globalSpeedMult)) + " px/s";
+          }
+          engine.renderFrame();
+        });
+
+        dirBtn.addEventListener("click", function () {
+          const nextDir = engine.toggleLaneDirection(lane.id);
+          dirBtn.textContent = nextDir === -1 ? "← REV" : "FWD →";
+          dirBtn.classList.toggle("is-reverse", nextDir === -1);
+          engine.renderFrame();
+        });
+
+        card.appendChild(idTag);
+        card.appendChild(slider);
+        card.appendChild(speedText);
+        card.appendChild(dirBtn);
+        conveyorLaneList.appendChild(card);
+      });
+    }
+
     function syncState(state) {
       layer.setAttribute("data-state", state);
       panels.forEach(function (panel) {
         const match = panel.getAttribute("data-panel") === state;
         panel.hidden = !match;
       });
+      if (conveyorControls) {
+        const showControls = state === GameState.PLAYING || state === GameState.PAUSED;
+        conveyorControls.hidden = !showControls;
+        if (showControls) {
+          renderConveyorControls();
+        }
+      }
       if (state === GameState.LEVEL_SELECT) {
         renderLevelCards();
       } else if (state === GameState.SETTINGS) {
@@ -267,6 +361,34 @@
       });
     }
 
+    // Global conveyor belt speed slider & preset buttons
+    function applyGlobalSpeed(mult) {
+      const next = engine.setGlobalSpeed(mult);
+      if (globalSpeedRange) {
+        globalSpeedRange.value = String(Math.round(next * 100));
+      }
+      if (globalSpeedValue) {
+        globalSpeedValue.textContent = formatMult(next);
+      }
+      syncSpeedPresets(next);
+      if (conveyorControls && !conveyorControls.hidden) {
+        renderConveyorControls();
+      }
+      engine.renderFrame();
+    }
+
+    if (globalSpeedRange) {
+      globalSpeedRange.addEventListener("input", function () {
+        applyGlobalSpeed(Number(globalSpeedRange.value) / 100);
+      });
+    }
+
+    speedPresetBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        applyGlobalSpeed(Number(btn.getAttribute("data-speed-preset")));
+      });
+    });
+
     // Keyboard navigation: Escape returns to menu, Enter starts from menu
     global.addEventListener("keydown", function (event) {
       const state = engine.getState();
@@ -301,6 +423,7 @@
     return {
       syncState: syncState,
       syncSettingsUI: syncSettingsUI,
+      renderConveyorControls: renderConveyorControls,
       handleAction: handleAction,
       destroy: unsubscribe,
     };

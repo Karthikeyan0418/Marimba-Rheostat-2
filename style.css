@@ -1112,6 +1112,138 @@ body {
   }
 }
 
+/* Interactive Conveyor Belt Speed & Direction Controls */
+.conveyor-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+  max-width: 984px;
+  padding: 0.72rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(56, 228, 255, 0.34);
+  background: rgba(20, 12, 38, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 28px rgba(6, 2, 18, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.conveyor-controls[hidden] {
+  display: none;
+}
+
+.conveyor-controls__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.speed-global {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.speed-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.speed-global input[type="range"],
+.lane-ctrl__slider {
+  accent-color: var(--neon-cyan);
+  cursor: pointer;
+}
+
+.speed-readout {
+  min-width: 44px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: var(--neon-emerald);
+  text-align: right;
+}
+
+.speed-presets {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.preset-btn,
+.dir-btn {
+  appearance: none;
+  min-height: 30px;
+  padding: 0.25rem 0.62rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 211, 122, 0.3);
+  background: rgba(54, 29, 82, 0.72);
+  color: var(--text-primary);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.preset-btn:hover,
+.dir-btn:hover {
+  border-color: var(--neon-cyan);
+  background: rgba(74, 42, 112, 0.92);
+  transform: translateY(-1px);
+}
+
+.preset-btn.is-active {
+  border-color: var(--neon-emerald);
+  background: rgba(20, 92, 78, 0.85);
+  color: #e2fff3;
+}
+
+.dir-btn.is-reverse {
+  border-color: var(--neon-magenta);
+  background: rgba(98, 28, 66, 0.85);
+  color: #ffe0ee;
+}
+
+.lane-ctrl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.55rem;
+}
+
+.lane-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.48rem 0.68rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 211, 122, 0.2);
+  background: rgba(34, 18, 56, 0.74);
+}
+
+.lane-ctrl__id {
+  min-width: 28px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: var(--brass-bright);
+}
+
+.lane-ctrl__slider {
+  flex: 1;
+  min-width: 60px;
+}
+
+.lane-ctrl__speed {
+  min-width: 52px;
+  font-size: 0.7rem;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: var(--text-muted);
+  text-align: right;
+}
+
 /* Respect Reduced Motion Preferences */
 @media (prefers-reduced-motion: reduce) {
   .orb,

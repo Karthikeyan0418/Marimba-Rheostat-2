@@ -260,6 +260,8 @@
         <button type="button" class="dock-btn" data-level-id="level-1">01 Warm Pine</button>
         <button type="button" class="dock-btn" data-level-id="level-2">02 Brass Rail</button>
         <button type="button" class="dock-btn is-active" data-level-id="level-3">03 Rosewood Split</button>
+        <button type="button" class="dock-btn" data-level-id="level-4">04 Overwound Coil</button>
+        <button type="button" class="dock-btn" data-level-id="level-5">05 Grand Marimba</button>
       </div>
 
       <div class="dock-actions">
@@ -268,6 +270,25 @@
         </button>
         <p id="canvasStatus" class="status" role="status">Initializing canvas&hellip;</p>
       </div>
+    </section>
+
+    <!-- Interactive Conveyor Belt Controls (visible during PLAYING / PAUSED) -->
+    <section id="conveyorControls" class="conveyor-controls" aria-label="Conveyor belt speed and direction controls" hidden>
+      <div class="conveyor-controls__top">
+        <span class="dock-label">Belt Controls</span>
+        <div class="speed-global">
+          <label for="globalSpeedRange" class="speed-label">Master Speed</label>
+          <input id="globalSpeedRange" type="range" min="25" max="250" step="5" value="100">
+          <span id="globalSpeedValue" class="speed-readout">1.0×</span>
+        </div>
+        <div class="speed-presets" role="group" aria-label="Global speed presets">
+          <button type="button" class="preset-btn" data-speed-preset="0.5">0.5×</button>
+          <button type="button" class="preset-btn is-active" data-speed-preset="1">1.0×</button>
+          <button type="button" class="preset-btn" data-speed-preset="1.5">1.5×</button>
+          <button type="button" class="preset-btn" data-speed-preset="2">2.0×</button>
+        </div>
+      </div>
+      <div id="conveyorLaneList" class="lane-ctrl-grid"></div>
     </section>
 
     <footer class="dock-legend" aria-label="Machinery legend">

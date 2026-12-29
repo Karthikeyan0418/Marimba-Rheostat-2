@@ -56,6 +56,9 @@
       }
       engine.loadLevel(levelId);
       syncStageButtons(levelId);
+      if (menuUI && typeof menuUI.renderConveyorControls === "function") {
+        menuUI.renderConveyorControls();
+      }
       engine.renderFrame();
     });
   });

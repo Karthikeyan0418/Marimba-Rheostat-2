@@ -93,6 +93,7 @@
       if (command.type === "POINTER_MOVE") {
         const hit = findNodeAtPoint(command.x, command.y);
         nodes.forEach(function (n) { n.hovered = Boolean(hit && n.id === hit.id); });
+        updateLaneHover(command.x, command.y);
       } else if (command.type === "POINTER_DOWN") {
         const hit = findNodeAtPoint(command.x, command.y);
         nodes.forEach(function (n) { n.selected = Boolean(hit && n.id === hit.id); });
@@ -158,11 +159,41 @@
       return true;
     }
 
+    function updateLaneHover(x, y) {
+      const lanes = conveyorSystem.getSnapshot().lanes;
+      let hoveredId = null;
+      for (let i = 0; i < lanes.length; i += 1) {
+        const lane = lanes[i];
+        for (let s = 0; s < lane.segments.length; s += 1) {
+          const seg = lane.segments[s];
+          const d = NS.CollisionSystem.distancePointToSegment(x, y, seg.start.x, seg.start.y, seg.end.x, seg.end.y);
+          if (d <= 20) {
+            hoveredId = lane.id;
+            break;
+          }
+        }
+        if (hoveredId) break;
+      }
+      lanes.forEach(function (lane) { lane.hovered = lane.id === hoveredId; });
+    }
+
     function step(dt) {
       if (!fsm.isInteractiveGameplay()) {
         return;
       }
-      conveyorSystem.update(dt);
+      conveyorSystem.update(dt, {
+        nodes: nodes,
+        onNodeHit: function (node, bead, effect) {
+          renderer.notifyNodeHit(node, bead, effect);
+          audio.playEvent("node_hit");
+        },
+        onBarStrike: function (lane, bead, evalRes) {
+          renderer.notifyBarStrike(lane, bead, evalRes);
+          if (lane.marimbaBar) {
+            audio.playBarNote(lane.marimbaBar.frequencyHz, bead.charge, bead.damping);
+          }
+        },
+      });
     }
 
     function renderFrame() {
@@ -266,6 +297,10 @@
       transition: fsm.transition,
       getState: fsm.getCurrent,
       getCurrentLevel: function () { return currentLevel; },
+      setLaneSpeed: function (laneId, mult) { return conveyorSystem.setLaneSpeed(laneId, mult); },
+      setGlobalSpeed: function (mult) { return conveyorSystem.setGlobalSpeed(mult); },
+      toggleLaneDirection: function (laneId) { return conveyorSystem.toggleLaneDirection(laneId); },
+      getConveyorSnapshot: function () { return conveyorSystem.getSnapshot(); },
       mountInput: input.mount,
       unmountInput: input.unmount,
       systems: Object.freeze({

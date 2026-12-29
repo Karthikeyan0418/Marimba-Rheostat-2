@@ -384,9 +384,17 @@
     }
 
     function renderLayerConveyors(rc) {
+      const globalMult = (rc.snapshot && rc.snapshot.conveyor && rc.snapshot.conveyor.globalSpeedMult) || 1;
+
       rc.lanes.forEach(function (lane, laneIndex) {
+        const laneMult = (lane.speedMultiplier || 1) * globalMult;
+        const speedColor = U.getSpeedColor(laneMult, theme);
         const glowColor = getLaneGlowColor(lane, laneIndex);
-        const speed = lane.speedPxPerSec || 120;
+        const dir = lane.direction === -1 ? -1 : 1;
+        const basePhase = (typeof lane.phasePx === "number" && (rc.state === NS.GameState.PLAYING || rc.state === NS.GameState.PAUSED))
+          ? lane.phasePx
+          : rc.time * (lane.baseSpeedPxPerSec || lane.speedPxPerSec || 120) * dir;
+        const effectiveSpeed = (lane.baseSpeedPxPerSec || lane.speedPxPerSec || 120) * laneMult;
 
         ctx.save();
         ctx.lineCap = "round";
@@ -401,13 +409,13 @@
         ctx.restore();
 
         // Outer brushed-brass chassis
-        ctx.strokeStyle = "#6c4223";
+        ctx.strokeStyle = lane.hovered ? "#b57435" : "#6c4223";
         ctx.lineWidth = 36;
         U.strokePolyline(ctx, lane.points);
 
-        // Glowing neon side rails
-        ctx.strokeStyle = glowColor;
-        ctx.globalAlpha = 0.72;
+        // Glowing neon side rails tinted subtly by speed tier in PLAYING
+        ctx.strokeStyle = rc.state === NS.GameState.PLAYING || rc.state === NS.GameState.PAUSED ? speedColor : glowColor;
+        ctx.globalAlpha = 0.65 + Math.min(0.32, laneMult * 0.14);
         ctx.lineWidth = 30;
         U.strokePolyline(ctx, lane.points);
         ctx.globalAlpha = 1;
@@ -417,32 +425,33 @@
         ctx.lineWidth = 24;
         U.strokePolyline(ctx, lane.points);
 
-        // Animated moving tread slats
+        // Animated moving tread slats driven by continuous lane phase
         ctx.strokeStyle = theme.beltTread;
         ctx.lineWidth = 20;
         ctx.setLineDash([8, 16]);
-        ctx.lineDashOffset = -(rc.time * speed * 0.75);
+        ctx.lineDashOffset = -(basePhase * 0.75);
         U.strokePolyline(ctx, lane.points);
         ctx.setLineDash([]);
 
         // Center power trace
-        ctx.strokeStyle = glowColor;
-        ctx.globalAlpha = 0.25;
+        ctx.strokeStyle = speedColor;
+        ctx.globalAlpha = 0.28 + Math.min(0.35, laneMult * 0.12);
         ctx.lineWidth = 2;
         U.strokePolyline(ctx, lane.points);
         ctx.globalAlpha = 1;
 
-        // Moving directional chevrons
-        const spacing = 68;
-        const offset = (rc.time * speed * 0.75) % spacing;
-        for (let d = offset; d < lane.totalLength - 18; d += spacing) {
+        // Moving directional chevrons oriented with forward/reverse travel direction
+        const spacing = laneMult > 1.5 ? 52 : 68;
+        const wrapped = ((basePhase * 0.75) % spacing + spacing) % spacing;
+        const chevronFlip = dir === -1 ? Math.PI : 0;
+        for (let d = wrapped; d < lane.totalLength - 18; d += spacing) {
           const pt = NS.ConveyorEntity.sampleLanePosition(lane, d);
           ctx.save();
           ctx.translate(pt.x, pt.y);
-          ctx.rotate(pt.angle);
-          ctx.strokeStyle = glowColor;
-          ctx.globalAlpha = 0.65;
-          ctx.lineWidth = 2;
+          ctx.rotate(pt.angle + chevronFlip);
+          ctx.strokeStyle = speedColor;
+          ctx.globalAlpha = 0.72;
+          ctx.lineWidth = laneMult > 1.5 ? 2.4 : 2;
           ctx.beginPath();
           ctx.moveTo(-4, -5);
           ctx.lineTo(3, 0);
@@ -451,14 +460,46 @@
           ctx.restore();
         }
 
-        // Brass rollers at bends & end points (skip source emitters)
-        const wheelAngle = (rc.time * speed) / 14;
+        // Brass rollers spinning with actual belt phase
+        const wheelAngle = basePhase / 14;
         lane.points.forEach(function (pt, idx) {
           if (idx === 0 && lane.spawnPattern && lane.spawnPattern.length > 0) {
             return;
           }
-          drawRoller(pt.x, pt.y, idx === lane.points.length - 1 ? 10 : 8, wheelAngle, glowColor);
+          drawRoller(pt.x, pt.y, idx === lane.points.length - 1 ? 10 : 8, wheelAngle, speedColor);
         });
+
+        // Diegetic Direction & Speed Visualization Pill near lane entry
+        if (lane.totalLength >= 160) {
+          const pillPt = NS.ConveyorEntity.sampleLanePosition(lane, 82);
+          const arrow = dir === 1 ? "→" : "←";
+          const label = arrow + " " + laneMult.toFixed(2).replace(/(\.\d)0$/, "$1") + "×";
+          const py = pillPt.y + 30;
+          U.drawGlassBadge(ctx, pillPt.x, py, label, {
+            borderColor: speedColor,
+            textColor: speedColor,
+            minWidth: 56,
+            height: 15,
+            font: '700 9px ui-monospace, Menlo, Consolas, monospace',
+          });
+
+          // Tiny 4-segment speed meter bar under badge
+          const activeSegs = Math.max(1, Math.min(4, Math.ceil((laneMult / 2.5) * 4)));
+          for (let s = 0; s < 4; s += 1) {
+            ctx.fillStyle = s < activeSegs ? speedColor : "rgba(255,255,255,0.14)";
+            ctx.fillRect(pillPt.x - 19 + s * 10, py + 10, 8, 3);
+          }
+
+          // Subtle live px/s tooltip on hover
+          if (lane.hovered) {
+            U.drawGlassBadge(ctx, pillPt.x, py + 23, Math.round(effectiveSpeed) + " px/s", {
+              borderColor: "rgba(255,255,255,0.45)",
+              textColor: theme.ivory,
+              minWidth: 58,
+              height: 14,
+            });
+          }
+        }
 
         ctx.restore();
       });
@@ -1201,34 +1242,89 @@
       });
     }
 
+    function decayVisualEffects(dt) {
+      if (dt <= 0) return;
+      Object.keys(showcase.barPulses).forEach(function (k) {
+        showcase.barPulses[k] = Math.max(0, showcase.barPulses[k] - dt * 2.6);
+      });
+      Object.keys(showcase.nodePulses).forEach(function (k) {
+        showcase.nodePulses[k] = Math.max(0, showcase.nodePulses[k] - dt * 2.4);
+      });
+      showcase.rings = showcase.rings.filter(function (ring) {
+        ring.life -= dt * 1.65;
+        ring.r += (ring.maxR - ring.r) * Math.min(1, dt * 6);
+        return ring.life > 0;
+      });
+      showcase.particles = showcase.particles.filter(function (p) {
+        p.life -= dt * 1.25;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += (p.note ? -12 : 95) * dt;
+        return p.life > 0;
+      });
+    }
+
+    function notifyNodeHit(node, bead) {
+      if (!node) return;
+      const accent = node.type === "diverter"
+        ? (Math.round(node.value) % 2 === 0 ? theme.neonCyan : theme.neonMagenta)
+        : getNodeAccent(node.type);
+      showcase.nodePulses[node.id] = 1;
+      spawnRipple(node.position.x, node.position.y, accent, 54);
+      spawnBurst(node.position.x, node.position.y, accent, 7, false);
+      if (bead) {
+        bead.color = U.getChargeColor(bead.charge, theme);
+      }
+    }
+
+    function notifyBarStrike(lane, bead, evalRes) {
+      if (!lane || !lane.marimbaBar) return;
+      const color = evalRes && evalRes.quality === "PERFECT"
+        ? theme.neonEmerald
+        : evalRes && evalRes.quality === "GOOD"
+          ? theme.neonGold
+          : theme.neonMagenta;
+      showcase.barPulses[lane.id] = 1;
+      spawnRipple(lane.marimbaBar.x, lane.marimbaBar.y, color, 68);
+      spawnBurst(lane.marimbaBar.x, lane.marimbaBar.y, color, 11, true);
+    }
+
     function renderLayerEntities(rc) {
-      showcase.beads.forEach(function (bead) {
+      const useLiveBeads = rc.state === NS.GameState.PLAYING || rc.state === NS.GameState.PAUSED;
+      const list = useLiveBeads && rc.snapshot && rc.snapshot.conveyor
+        ? rc.snapshot.conveyor.beads
+        : showcase.beads;
+
+      list.forEach(function (bead) {
+        const beadColor = bead.color || U.getChargeColor(bead.charge, theme);
+        const trail = bead.trail || [];
+
         ctx.save();
-        for (let i = 0; i < bead.trail.length; i += 1) {
-          const pt = bead.trail[i];
-          const ratio = (i + 1) / bead.trail.length;
-          ctx.fillStyle = bead.color;
-          ctx.globalAlpha = ratio * 0.34;
+        for (let i = 0; i < trail.length; i += 1) {
+          const pt = trail[i];
+          const ratio = (i + 1) / trail.length;
+          ctx.fillStyle = beadColor;
+          ctx.globalAlpha = ratio * 0.36;
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, 3 + ratio * 6, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.globalAlpha = 1;
 
-        U.drawGlowHalo(ctx, bead.x, bead.y, 2, 24, bead.color, 0.9);
+        U.drawGlowHalo(ctx, bead.x, bead.y, 2, 24, beadColor, 0.9);
 
         ctx.beginPath();
         ctx.arc(bead.x, bead.y, 10.5, 0, Math.PI * 2);
         ctx.fillStyle = "#ffffff";
         ctx.fill();
-        ctx.strokeStyle = bead.color;
+        ctx.strokeStyle = beadColor;
         ctx.lineWidth = 3;
         ctx.stroke();
 
         ctx.save();
         ctx.translate(bead.x, bead.y);
         ctx.rotate(rc.time * 3.8);
-        ctx.fillStyle = bead.color;
+        ctx.fillStyle = beadColor;
         ctx.beginPath();
         ctx.moveTo(0, -5); ctx.lineTo(5, 0); ctx.lineTo(0, 5); ctx.lineTo(-5, 0);
         ctx.closePath();
@@ -1349,7 +1445,11 @@
       const nodes = (snapshot && snapshot.nodes) || [];
       const bpm = (level && level.bpm) || 96;
 
-      if (state !== NS.GameState.PAUSED) {
+      if (state === NS.GameState.PLAYING) {
+        const dt = Math.min(Math.max(time - showcase.lastTime, 0), 0.05);
+        showcase.lastTime = time;
+        decayVisualEffects(dt);
+      } else if (state !== NS.GameState.PAUSED) {
         updateShowcase(level, lanes, nodes, time, state);
       }
 
@@ -1392,6 +1492,8 @@
       resizeForDpr: resizeForDpr,
       drawVerificationScene: drawVerificationScene,
       drawAmphitheaterShowcase: drawAmphitheaterShowcase,
+      notifyNodeHit: notifyNodeHit,
+      notifyBarStrike: notifyBarStrike,
       registerLayer: registerLayer,
       getLayerIds: function () {
         return pipeline.concat(customLayers).map(function (l) { return l.id; });
