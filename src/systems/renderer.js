@@ -58,8 +58,12 @@
 
     function resizeForDpr() {
       const dpr = Math.min(global.devicePixelRatio || 1, config.canvas.maxDpr);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      const targetW = Math.round(width * dpr);
+      const targetH = Math.round(height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       return dpr;
     }
