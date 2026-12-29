@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="MARIMBA RHEOSTAT — 2D HTML5 Canvas game project.">
+  <title>MARIMBA RHEOSTAT</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="stage">
+    <header class="header">
+      <h1 class="title">MARIMBA RHEOSTAT</h1>
+      <p class="subtitle">2D Game Project &middot; Canvas Verification</p>
+    </header>
+
+    <div class="canvas-frame">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="MARIMBA RHEOSTAT game canvas">
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
+    </div>
+
+    <p id="canvasStatus" class="status" role="status">Initializing canvas&hellip;</p>
+    <noscript>
+      <p class="status status--error">JavaScript is required to initialize the HTML5 Canvas.</p>
+    </noscript>
+  </main>
+
+  <script src="./game.js" defer></script>
+</body>
+</html>
