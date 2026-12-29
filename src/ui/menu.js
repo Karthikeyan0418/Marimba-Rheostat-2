@@ -314,7 +314,7 @@
         if (snap.dampener) {
           playingDampBadge.hidden = false;
           if (snap.dampener.phase === "ACTIVE") {
-            playingDampBadge.textContent = "DAMPENER: ACTIVE " + snap.dampener.timeRemainingSec.toFixed(1) + "s";
+            playingDampBadge.textContent = "DAMPENER: LOCKED " + snap.dampener.timeRemainingSec.toFixed(1) + "s";
           } else if (snap.dampener.phase === "WARN") {
             playingDampBadge.textContent = "DAMPENER: WARN " + snap.dampener.timeRemainingSec.toFixed(1) + "s";
           } else {

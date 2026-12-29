@@ -129,8 +129,13 @@
       return null;
     }
 
+    function isDampenerLocked() {
+      const snap = conveyorSystem.getSnapshot();
+      return Boolean(snap.dampener && snap.dampener.phase === "ACTIVE");
+    }
+
     function updateSliderFromPointer(node, x, y) {
-      if (!node || node.type === NS.RheostatType.DIVERTER) {
+      if (!node || node.type === NS.RheostatType.DIVERTER || isDampenerLocked()) {
         return;
       }
       const half = node.trackLength / 2;
@@ -177,6 +182,11 @@
         nodes.forEach(function (n) { n.selected = Boolean(hit && n.id === hit.id); });
         if (hit) {
           selectedNodeId = hit.id;
+          if (isDampenerLocked()) {
+            audio.playEvent("collision");
+            emitChange("dampener_locked");
+            return;
+          }
           if (hit.type === NS.RheostatType.DIVERTER) {
             NS.RheostatEntity.setValue(hit, Math.round(hit.value) + 1);
             applyRheostatCoupling("toggle");
@@ -203,6 +213,10 @@
         setCursor(hit ? (hit.type === NS.RheostatType.DIVERTER ? "pointer" : "grab") : "default");
       } else if (command.type === "POINTER_WHEEL") {
         audio.unlock();
+        if (isDampenerLocked()) {
+          audio.playEvent("collision");
+          return;
+        }
         const hit = findNodeAtPoint(command.x, command.y);
         if (hit) {
           selectedNodeId = hit.id;
@@ -228,6 +242,10 @@
         }
       } else if (command.type === "ADJUST_NODE") {
         audio.unlock();
+        if (isDampenerLocked()) {
+          audio.playEvent("collision");
+          return;
+        }
         const target = nodes.find(function (n) { return n.id === selectedNodeId; }) || nodes[0];
         if (target) {
           selectedNodeId = target.id;
@@ -317,6 +335,13 @@
         onTideChange: function () {
           audio.playEvent("switch");
           emitChange("tide");
+        },
+        onDampenerPhaseChange: function (newPhase) {
+          if (newPhase === "ACTIVE") {
+            draggingNodeId = null;
+            audio.playEvent("switch");
+          }
+          emitChange("dampener");
         },
         onBeadReroute: function (fromLane, toLane, bead, node) {
           renderer.notifyBeadReroute(fromLane, toLane, bead, node);

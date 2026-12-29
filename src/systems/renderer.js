@@ -1535,7 +1535,7 @@
         });
       }
 
-      // Active Echo Dampener visual warning & timing indicator
+      // Active Echo Dampener visual warning, acoustic veil & timing indicator
       const damp = rc.snapshot && rc.snapshot.conveyor && rc.snapshot.conveyor.dampener;
       if (damp && damp.phase !== "IDLE") {
         const isWarn = damp.phase === "WARN";
@@ -1543,18 +1543,34 @@
         const pulse = 0.55 + 0.45 * Math.sin(rc.time * (isWarn ? 10 : 6));
         const label = isWarn
           ? "ECHO DAMPENER IN " + damp.timeRemainingSec.toFixed(1) + "s"
-          : "DAMPENER ACTIVE (" + damp.timeRemainingSec.toFixed(1) + "s)";
+          : "DAMPENER ACTIVE (" + damp.timeRemainingSec.toFixed(1) + "s) · LOCKED";
 
         ctx.save();
+        if (!isWarn) {
+          ctx.fillStyle = "rgba(110, 62, 185, 0.14)";
+          ctx.fillRect(0, 0, width, height);
+          ctx.strokeStyle = "rgba(179, 136, 255, 0.25)";
+          ctx.lineWidth = 1.5;
+          for (let wy = 120; wy <= 420; wy += 60) {
+            ctx.beginPath();
+            for (let wx = 40; wx <= width - 40; wx += 24) {
+              const yOff = Math.sin(wx * 0.03 + rc.time * 5 + wy) * 6;
+              if (wx === 40) ctx.moveTo(wx, wy + yOff);
+              else ctx.lineTo(wx, wy + yOff);
+            }
+            ctx.stroke();
+          }
+        }
+
         ctx.strokeStyle = color;
-        ctx.globalAlpha = pulse * 0.42;
+        ctx.globalAlpha = pulse * 0.45;
         ctx.lineWidth = isWarn ? 4 : 6;
         ctx.strokeRect(8, 8, width - 16, height - 16);
         ctx.globalAlpha = 1;
         U.drawGlassBadge(ctx, width / 2, 34, label, {
           borderColor: color,
           textColor: color,
-          minWidth: 210,
+          minWidth: isWarn ? 210 : 258,
           height: 24,
           font: '800 11px ui-monospace, Menlo, Consolas, monospace',
         });

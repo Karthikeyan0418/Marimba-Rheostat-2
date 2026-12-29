@@ -254,6 +254,7 @@
       const onBeadReroute = typeof ctx.onBeadReroute === "function" ? ctx.onBeadReroute : null;
       const onObstacleCollision = typeof ctx.onObstacleCollision === "function" ? ctx.onObstacleCollision : null;
       const onTideChange = typeof ctx.onTideChange === "function" ? ctx.onTideChange : null;
+      const onDampenerPhaseChange = typeof ctx.onDampenerPhaseChange === "function" ? ctx.onDampenerPhaseChange : null;
       const clockTimeSec = typeof ctx.timeSec === "number" ? ctx.timeSec : levelTimeSec;
 
       levelTimeSec += dt;
@@ -294,6 +295,7 @@
 
       // 0b. Optional active Echo Dampener warning & active interval
       if (echoDampener && echoDampener.periodBeats > 0) {
+        const prevPhase = dampenerState.phase;
         const periodBeats = echoDampener.periodBeats;
         const activeBeats = echoDampener.activeBeats || 4;
         const warnBeats = echoDampener.warnBeats || 3;
@@ -319,6 +321,9 @@
             timeRemainingSec: Number(((warnStart - beatPos) * secPerBeat).toFixed(1)),
             speedFactor: 1.0,
           };
+        }
+        if (dampenerState.phase !== prevPhase && onDampenerPhaseChange) {
+          onDampenerPhaseChange(dampenerState.phase, prevPhase);
         }
       }
 
