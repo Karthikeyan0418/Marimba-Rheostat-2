@@ -4,13 +4,14 @@
   const NS = (global.MarimbaRheostat = global.MarimbaRheostat || {});
 
   /**
-   * Reusable multi-lane conveyor belt simulation system.
-   * Works identically across all five levels:
-   * - Advances continuous belt scroll phases smoothly with adjustable per-lane & global speeds
-   * - Supports instant forward/reverse direction toggling per lane
-   * - Spawns and cycles signal beads along polyline paths
-   * - Performs swept bead-vs-rheostat collision checks and diverter routing
-   * - Emits visual/audio callback descriptors on node hits and marimba bar strikes
+   * Reusable multi-lane conveyor network simulation & object tracking system.
+   * Handles:
+   * - Smooth inertia-damped movement along polyline paths (zero snaps on speed/direction change)
+   * - Scripted & continuous object spawning with spacing guards
+   * - Direction reversals with re-trigger support and event callbacks
+   * - Sub-stepped swept rheostat collisions & overshoot-preserving diverter routing
+   * - Circle-vs-AABB + endpoint destination detection against marimba bars
+   * - Complete object lifecycle tracking & recent-arrival history
    */
   function createConveyorSystem() {
     let lanes = new Map();
@@ -23,25 +24,71 @@
     let secPerBeat = 60 / 96;
     let continuousMode = true;
 
-    function spawnBeadFromEntry(lane, entry) {
+    // Network object tracking stats
+    let stats = createEmptyStats();
+    let recentHistory = [];
+    const MAX_HISTORY = 8;
+
+    function createEmptyStats() {
+      return {
+        spawned: 0,
+        active: 0,
+        resolved: 0,
+        rerouted: 0,
+        reversals: 0,
+        byQuality: { PERFECT: 0, GOOD: 0, OFF_TUNE: 0 },
+      };
+    }
+
+    function hasSpawnClearance(lane, startDist) {
+      const minGap = 48;
+      for (let i = 0; i < activeBeads.length; i += 1) {
+        const b = activeBeads[i];
+        if (b.laneId === lane.id && Math.abs(b.distancePx - startDist) < minGap) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function recordHistory(entry) {
+      recentHistory.unshift(entry);
+      if (recentHistory.length > MAX_HISTORY) {
+        recentHistory.length = MAX_HISTORY;
+      }
+    }
+
+    function createAndRegisterBead(lane, config, onBeadSpawn) {
       const startDist = lane.direction === -1 ? lane.totalLength : 0;
       const startPos = NS.ConveyorEntity.sampleLanePosition(lane, startDist);
+      const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult);
       const bead = NS.ConveyorEntity.createBead({
-        id: "bead-" + beadCounter++,
+        id: "orb-" + beadCounter++,
         laneId: lane.id,
         spawnTimeSec: levelTimeSec,
         distancePx: startDist,
         x: startPos.x,
         y: startPos.y,
-        angle: startPos.angle,
-        charge: typeof entry.charge === "number" ? entry.charge : 0.85,
-        targetBand: entry.targetBand,
-        note: entry.note || "C4",
-        routeHint: entry.routeHint,
+        angle: lane.direction === -1 ? startPos.angle + Math.PI : startPos.angle,
+        charge: typeof config.charge === "number" ? config.charge : 0.85,
+        targetBand: config.targetBand,
+        note: config.note || "C4",
+        routeHint: config.routeHint,
         state: NS.BeadState.TRAVELING,
       });
+      bead.direction = lane.direction;
+      bead.currentSpeed = effSpeed * lane.direction;
+      bead.speed = bead.currentSpeed;
+      bead.progress = lane.totalLength > 0 ? startDist / lane.totalLength : 0;
       bead.trail = [{ x: bead.x, y: bead.y }];
+
       activeBeads.push(bead);
+      stats.spawned += 1;
+      stats.active = activeBeads.length;
+
+      if (onBeadSpawn) {
+        onBeadSpawn(lane, bead);
+      }
       return bead;
     }
 
@@ -52,6 +99,8 @@
       levelTimeSec = 0;
       beadCounter = 1;
       cycleTimers = {};
+      stats = createEmptyStats();
+      recentHistory = [];
 
       if (!levelConfig || !Array.isArray(levelConfig.conveyors)) {
         return;
@@ -75,7 +124,7 @@
           const startPos = NS.ConveyorEntity.sampleLanePosition(lane, 0);
           spawnQueue.push(
             NS.ConveyorEntity.createBead({
-              id: "bead-" + beadCounter++,
+              id: "orb-" + beadCounter++,
               laneId: lane.id,
               spawnTimeSec: entry.beat * secPerBeat,
               x: startPos.x,
@@ -129,6 +178,53 @@
       continuousMode = Boolean(enabled);
     }
 
+    function syncRheostatCoupling(nodes) {
+      if (NS.RheostatEntity && typeof NS.RheostatEntity.applyLaneCoupling === "function") {
+        NS.RheostatEntity.applyLaneCoupling(Array.from(lanes.values()), nodes || [], globalSpeedMult);
+      }
+    }
+
+    function resolveBarStrike(lane, bead, onBarStrike) {
+      const evalRes = NS.CollisionSystem.evaluateResonance(
+        bead.charge,
+        lane.marimbaBar.idealCharge,
+        lane.marimbaBar.tolerance
+      );
+      const pitchOffset = typeof bead.pitchOffset === "number" ? bead.pitchOffset : 0;
+      const chargeDelta = bead.charge - lane.marimbaBar.idealCharge;
+      const detuneSemitones = evalRes.quality === "PERFECT" ? 0 : Math.round(pitchOffset * 0.5 + chargeDelta * 6);
+      evalRes.pitchOffset = detuneSemitones;
+      evalRes.struckHz = Number((lane.marimbaBar.frequencyHz * Math.pow(2, detuneSemitones / 12)).toFixed(2));
+      evalRes.charge = bead.charge;
+      evalRes.tendency = chargeDelta < -lane.marimbaBar.tolerance
+        ? "FLAT"
+        : chargeDelta > lane.marimbaBar.tolerance
+          ? "SHARP"
+          : "IN TUNE";
+
+      bead.result = evalRes.quality;
+      bead.state = NS.BeadState.RESOLVED;
+      stats.resolved += 1;
+      if (stats.byQuality[evalRes.quality] !== undefined) {
+        stats.byQuality[evalRes.quality] += 1;
+      }
+
+      recordHistory({
+        id: bead.id,
+        laneId: lane.id,
+        note: lane.marimbaBar.note,
+        quality: evalRes.quality,
+        struckHz: evalRes.struckHz,
+        ageSec: Number(bead.ageSec.toFixed(2)),
+        rerouteCount: bead.rerouteCount,
+        reversalCount: bead.reversalCount,
+      });
+
+      if (onBarStrike) {
+        onBarStrike(lane, bead, evalRes);
+      }
+    }
+
     function update(dt, context) {
       if (dt <= 0) {
         return;
@@ -137,35 +233,57 @@
       const nodes = Array.isArray(ctx.nodes) ? ctx.nodes : [];
       const onNodeHit = typeof ctx.onNodeHit === "function" ? ctx.onNodeHit : null;
       const onBarStrike = typeof ctx.onBarStrike === "function" ? ctx.onBarStrike : null;
+      const onBeadSpawn = typeof ctx.onBeadSpawn === "function" ? ctx.onBeadSpawn : null;
+      const onDirectionChange = typeof ctx.onDirectionChange === "function" ? ctx.onDirectionChange : null;
+      const onBeadReroute = typeof ctx.onBeadReroute === "function" ? ctx.onBeadReroute : null;
 
       levelTimeSec += dt;
 
-      // 1. Advance every conveyor belt's continuous scroll phase smoothly
+      // 1. Smoothly advance every conveyor belt's continuous scroll phase
       lanes.forEach(function (lane) {
         const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult);
         lane.speedPxPerSec = effSpeed;
         lane.phasePx += effSpeed * lane.direction * dt;
       });
 
-      // 2. Drain due scripted beads from spawnQueue
+      // 2. Drain due scripted beads from spawnQueue (with spacing guard)
+      const deferred = [];
       while (spawnQueue.length > 0 && spawnQueue[0].spawnTimeSec <= levelTimeSec) {
         const nextBead = spawnQueue.shift();
         const lane = lanes.get(nextBead.laneId);
-        if (lane) {
-          nextBead.distancePx = lane.direction === -1 ? lane.totalLength : 0;
-          const pos = NS.ConveyorEntity.sampleLanePosition(lane, nextBead.distancePx);
-          nextBead.x = pos.x;
-          nextBead.y = pos.y;
-          nextBead.prevX = pos.x;
-          nextBead.prevY = pos.y;
-          nextBead.angle = pos.angle;
-          nextBead.state = NS.BeadState.TRAVELING;
-          nextBead.trail = [{ x: pos.x, y: pos.y }];
-          activeBeads.push(nextBead);
+        if (!lane) continue;
+
+        const startDist = lane.direction === -1 ? lane.totalLength : 0;
+        if (!hasSpawnClearance(lane, startDist)) {
+          nextBead.spawnTimeSec = levelTimeSec + 0.18;
+          deferred.push(nextBead);
+          continue;
+        }
+        const pos = NS.ConveyorEntity.sampleLanePosition(lane, startDist);
+        const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult);
+        nextBead.distancePx = startDist;
+        nextBead.x = pos.x;
+        nextBead.y = pos.y;
+        nextBead.prevX = pos.x;
+        nextBead.prevY = pos.y;
+        nextBead.angle = lane.direction === -1 ? pos.angle + Math.PI : pos.angle;
+        nextBead.direction = lane.direction;
+        nextBead.currentSpeed = effSpeed * lane.direction;
+        nextBead.speed = nextBead.currentSpeed;
+        nextBead.progress = lane.totalLength > 0 ? startDist / lane.totalLength : 0;
+        nextBead.state = NS.BeadState.TRAVELING;
+        nextBead.trail = [{ x: pos.x, y: pos.y }];
+        activeBeads.push(nextBead);
+        stats.spawned += 1;
+        if (onBeadSpawn) {
+          onBeadSpawn(lane, nextBead);
         }
       }
+      if (deferred.length > 0) {
+        spawnQueue = deferred.concat(spawnQueue);
+      }
 
-      // 3. Keep lanes continuously supplied in interactive sandbox/preview mode
+      // 3. Keep lanes continuously supplied once scripted wave completes
       if (continuousMode && spawnQueue.length === 0) {
         lanes.forEach(function (lane) {
           const timer = cycleTimers[lane.id];
@@ -175,107 +293,158 @@
           const speedFactor = Math.max(0.4, lane.speedMultiplier * globalSpeedMult);
           timer.cooldown -= dt * speedFactor;
           if (timer.cooldown <= 0) {
-            const entry = lane.spawnPattern[timer.index % lane.spawnPattern.length];
-            spawnBeadFromEntry(lane, entry);
-            timer.index += 1;
-            timer.cooldown = timer.interval;
+            const startDist = lane.direction === -1 ? lane.totalLength : 0;
+            if (hasSpawnClearance(lane, startDist)) {
+              const entry = lane.spawnPattern[timer.index % lane.spawnPattern.length];
+              createAndRegisterBead(lane, entry, onBeadSpawn);
+              timer.index += 1;
+              timer.cooldown = timer.interval;
+            } else {
+              timer.cooldown = 0.2;
+            }
           }
         });
       }
 
-      // 4. Advance beads along polyline paths, check rheostat collisions & endpoint arrivals
+      // 4. Advance objects smoothly with velocity damping & sub-stepped collision safety
       const remaining = [];
+      const dampingAlpha = 1 - Math.exp(-10 * dt);
+
       for (let i = 0; i < activeBeads.length; i += 1) {
         const bead = activeBeads[i];
-        const lane = lanes.get(bead.laneId);
+        let lane = lanes.get(bead.laneId);
         if (!lane) {
           continue;
         }
 
-        const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult);
-        bead.prevX = bead.x;
-        bead.prevY = bead.y;
-        bead.speed = effSpeed * lane.direction;
-        bead.distancePx += bead.speed * dt;
+        bead.ageSec += dt;
 
-        const clampedPos = NS.ConveyorEntity.sampleLanePosition(lane, bead.distancePx);
-        bead.x = clampedPos.x;
-        bead.y = clampedPos.y;
-        bead.angle = lane.direction === -1 ? clampedPos.angle + Math.PI : clampedPos.angle;
-
-        bead.trail.push({ x: bead.x, y: bead.y });
-        const maxTrail = Math.min(18, Math.max(6, Math.round(effSpeed / 18)));
-        while (bead.trail.length > maxTrail) {
-          bead.trail.shift();
-        }
-
-        // Swept collision checks against rheostat nodes on this lane
-        let removed = false;
-        for (let n = 0; n < nodes.length; n += 1) {
-          const node = nodes[n];
-          if (node.laneId !== bead.laneId) {
-            continue;
-          }
-          if (NS.CollisionSystem.checkBeadNodeCollision(bead, node)) {
-            bead.triggeredNodeIds.add(node.id);
-            const effect = NS.RheostatEntity.applyEffect(node, bead);
-            if (onNodeHit) {
-              onNodeHit(node, bead, effect);
-            }
-            if (effect.rerouteLaneId && lanes.has(effect.rerouteLaneId) && lane.direction === 1) {
-              const targetLane = lanes.get(effect.rerouteLaneId);
-              bead.laneId = targetLane.id;
-              bead.distancePx = 0;
-              const startPt = NS.ConveyorEntity.sampleLanePosition(targetLane, 0);
-              bead.x = startPt.x;
-              bead.y = startPt.y;
-              bead.prevX = startPt.x;
-              bead.prevY = startPt.y;
-              bead.angle = startPt.angle;
-            }
-          }
-        }
-
-        // Forward arrival at destination marimba bar or lane exit
-        if (bead.distancePx >= lane.totalLength) {
-          if (lane.marimbaBar) {
-            const evalRes = NS.CollisionSystem.evaluateResonance(
-              bead.charge,
-              lane.marimbaBar.idealCharge,
-              lane.marimbaBar.tolerance
-            );
-            const pitchOffset = typeof bead.pitchOffset === "number" ? bead.pitchOffset : 0;
-            const chargeDelta = bead.charge - lane.marimbaBar.idealCharge;
-            const detuneSemitones = evalRes.quality === "PERFECT" ? 0 : Math.round(pitchOffset * 0.5 + chargeDelta * 6);
-            evalRes.pitchOffset = detuneSemitones;
-            evalRes.struckHz = Number((lane.marimbaBar.frequencyHz * Math.pow(2, detuneSemitones / 12)).toFixed(2));
-            evalRes.charge = bead.charge;
-            evalRes.tendency = chargeDelta < -lane.marimbaBar.tolerance ? "FLAT" : chargeDelta > lane.marimbaBar.tolerance ? "SHARP" : "IN TUNE";
-            bead.result = evalRes.quality;
-            bead.state = NS.BeadState.RESOLVED;
-            if (onBarStrike) {
-              onBarStrike(lane, bead, evalRes);
-            }
-          }
-          removed = true;
-        } else if (bead.distancePx <= 0 && lane.direction === -1) {
-          // Reverse travel loops smoothly back from far end of the same lane
-          bead.distancePx = lane.totalLength;
+        // Detect direction flip on this object's lane
+        if (bead.direction !== lane.direction) {
+          bead.direction = lane.direction;
+          bead.reversalCount += 1;
+          stats.reversals += 1;
           bead.triggeredNodeIds.clear();
-          const wrapPos = NS.ConveyorEntity.sampleLanePosition(lane, lane.totalLength);
-          bead.x = wrapPos.x;
-          bead.y = wrapPos.y;
-          bead.prevX = wrapPos.x;
-          bead.prevY = wrapPos.y;
-          bead.trail = [{ x: wrapPos.x, y: wrapPos.y }];
+          if (onDirectionChange) {
+            onDirectionChange(lane, bead, lane.direction);
+          }
+        }
+
+        // Smooth velocity interpolation so abrupt slider/preset jumps never snap harshly
+        const effSpeed = NS.ConveyorEntity.getEffectiveSpeed(lane, globalSpeedMult);
+        const targetSpeed = effSpeed * lane.direction;
+        bead.currentSpeed += (targetSpeed - bead.currentSpeed) * dampingAlpha;
+        bead.speed = bead.currentSpeed;
+
+        // Sub-step if moving very fast so nodes/bars are never tunneled
+        const totalDelta = bead.currentSpeed * dt;
+        const steps = Math.max(1, Math.min(4, Math.ceil(Math.abs(totalDelta) / 14)));
+        const stepDelta = totalDelta / steps;
+        let removed = false;
+
+        for (let s = 0; s < steps && !removed; s += 1) {
+          bead.prevX = bead.x;
+          bead.prevY = bead.y;
+          bead.distancePx += stepDelta;
+
+          const clampedPos = NS.ConveyorEntity.sampleLanePosition(lane, bead.distancePx);
+          bead.x = clampedPos.x;
+          bead.y = clampedPos.y;
+          bead.angle = lane.direction === -1 ? clampedPos.angle + Math.PI : clampedPos.angle;
+          bead.progress = lane.totalLength > 0
+            ? Math.max(0, Math.min(1, bead.distancePx / lane.totalLength))
+            : 0;
+
+          // Swept rheostat node checks + overshoot-preserving diverter routing
+          for (let n = 0; n < nodes.length; n += 1) {
+            const node = nodes[n];
+            if (node.laneId !== bead.laneId) {
+              continue;
+            }
+            if (NS.CollisionSystem.checkBeadNodeCollision(bead, node)) {
+              bead.triggeredNodeIds.add(node.id);
+              const effect = NS.RheostatEntity.applyEffect(node, bead);
+              if (onNodeHit) {
+                onNodeHit(node, bead, effect);
+              }
+              if (effect.rerouteLaneId && lanes.has(effect.rerouteLaneId) && lane.direction === 1) {
+                const targetLane = lanes.get(effect.rerouteLaneId);
+                const overshoot = Math.max(0, bead.distancePx - lane.totalLength);
+                const fromLane = lane;
+                lane = targetLane;
+                bead.laneId = targetLane.id;
+                bead.distancePx = Math.min(targetLane.totalLength, overshoot);
+                bead.rerouteCount += 1;
+                stats.rerouted += 1;
+                const routedPos = NS.ConveyorEntity.sampleLanePosition(targetLane, bead.distancePx);
+                bead.x = routedPos.x;
+                bead.y = routedPos.y;
+                bead.prevX = routedPos.x;
+                bead.prevY = routedPos.y;
+                bead.angle = routedPos.angle;
+                if (onBeadReroute) {
+                  onBeadReroute(fromLane, targetLane, bead, node);
+                }
+              }
+            }
+          }
+
+          // Destination detection (real circle-vs-AABB bar collision + endpoint sweep)
+          const hitBar = lane.marimbaBar &&
+            bead.direction === 1 &&
+            NS.CollisionSystem.checkBeadBarCollision(bead, lane.marimbaBar);
+
+          if (hitBar || (bead.distancePx >= lane.totalLength && bead.direction === 1)) {
+            if (lane.marimbaBar) {
+              resolveBarStrike(lane, bead, onBarStrike);
+            }
+            removed = true;
+          } else if (bead.distancePx <= 0 && lane.direction === -1) {
+            // Smooth reverse wrap from lane far end so reverse conveyor behaves continuously
+            bead.distancePx = lane.totalLength;
+            bead.progress = 1;
+            bead.triggeredNodeIds.clear();
+            const wrapPos = NS.ConveyorEntity.sampleLanePosition(lane, lane.totalLength);
+            bead.x = wrapPos.x;
+            bead.y = wrapPos.y;
+            bead.prevX = wrapPos.x;
+            bead.prevY = wrapPos.y;
+            bead.trail = [{ x: wrapPos.x, y: wrapPos.y }];
+          }
         }
 
         if (!removed) {
+          bead.trail.push({ x: bead.x, y: bead.y });
+          const maxTrail = Math.min(20, Math.max(6, Math.round(Math.abs(bead.currentSpeed) / 16)));
+          while (bead.trail.length > maxTrail) {
+            bead.trail.shift();
+          }
           remaining.push(bead);
         }
       }
 
       activeBeads = remaining;
+      stats.active = activeBeads.length;
+    }
+
+    function getBeadById(id) {
+      return activeBeads.find(function (b) { return b.id === id; }) || null;
+    }
+
+    function getBeadsOnLane(laneId) {
+      return activeBeads.filter(function (b) { return b.laneId === laneId; });
+    }
+
+    function getTrackingStats() {
+      return {
+        spawned: stats.spawned,
+        active: stats.active,
+        resolved: stats.resolved,
+        rerouted: stats.rerouted,
+        reversals: stats.reversals,
+        byQuality: Object.assign({}, stats.byQuality),
+        recentHistory: recentHistory.slice(),
+      };
     }
 
     function getSnapshot() {
@@ -285,15 +454,10 @@
         laneCount: lanes.size,
         queuedBeadCount: spawnQueue.length,
         activeBeadCount: activeBeads.length,
+        tracking: getTrackingStats(),
         lanes: Array.from(lanes.values()),
         beads: activeBeads.slice(),
       };
-    }
-
-    function syncRheostatCoupling(nodes) {
-      if (NS.RheostatEntity && typeof NS.RheostatEntity.applyLaneCoupling === "function") {
-        NS.RheostatEntity.applyLaneCoupling(Array.from(lanes.values()), nodes || [], globalSpeedMult);
-      }
     }
 
     return {
@@ -307,6 +471,9 @@
       setLaneDirection: setLaneDirection,
       toggleLaneDirection: toggleLaneDirection,
       setContinuousMode: setContinuousMode,
+      getBeadById: getBeadById,
+      getBeadsOnLane: getBeadsOnLane,
+      getTrackingStats: getTrackingStats,
       getSnapshot: getSnapshot,
       getLaneById: function (id) { return lanes.get(id) || null; },
       isAllResolved: function () { return spawnQueue.length === 0 && activeBeads.length === 0; },

@@ -36,6 +36,7 @@
     const telScore = document.getElementById("telScore");
     const telCombo = document.getElementById("telCombo");
     const telAccuracy = document.getElementById("telAccuracy");
+    const telOrbs = document.getElementById("telOrbs");
     const telPitch = document.getElementById("telPitch");
     const telNode = document.getElementById("telNode");
     const resetRheostatsBtn = document.getElementById("resetRheostatsBtn");
@@ -263,6 +264,9 @@
       if (telAccuracy) {
         telAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";
       }
+      if (telOrbs && tel.tracking) {
+        telOrbs.textContent = tel.tracking.active + " · " + tel.tracking.resolved + " done";
+      }
       if (telPitch) {
         if (tel.lastStrike) {
           const st = tel.lastStrike.pitchOffset;
@@ -441,7 +445,7 @@
     const unsubscribeChange = typeof engine.subscribeChange === "function"
       ? engine.subscribeChange(function (reason) {
           syncTelemetryUI();
-          if (reason !== "strike" && reason !== "select" && conveyorControls && !conveyorControls.hidden) {
+          if (reason !== "strike" && reason !== "select" && reason !== "spawn" && reason !== "reroute" && reason !== "direction" && conveyorControls && !conveyorControls.hidden) {
             renderConveyorControls();
           }
         })

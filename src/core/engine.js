@@ -72,6 +72,7 @@
     function getTelemetrySnapshot() {
       const run = progression.getRunSnapshot();
       const accuracy = progression.getAccuracy();
+      const tracking = conveyorSystem.getTrackingStats();
       const activeNode = nodes.find(function (n) { return n.id === selectedNodeId; }) || nodes[0] || null;
       return {
         score: run.score,
@@ -80,6 +81,7 @@
         accuracy: accuracy,
         integrity: run.integrity,
         integrityMax: run.integrityMax,
+        tracking: tracking,
         lastStrike: lastStrike,
         activeNode: activeNode ? {
           id: activeNode.id,
@@ -295,6 +297,20 @@
       }
       conveyorSystem.update(dt, {
         nodes: nodes,
+        onBeadSpawn: function (lane, bead) {
+          renderer.notifyBeadSpawn(lane, bead);
+          emitChange("spawn");
+        },
+        onDirectionChange: function (lane, bead, newDir) {
+          renderer.notifyDirectionChange(lane, bead, newDir);
+          audio.playEvent("switch");
+          emitChange("direction");
+        },
+        onBeadReroute: function (fromLane, toLane, bead, node) {
+          renderer.notifyBeadReroute(fromLane, toLane, bead, node);
+          audio.playEvent("switch");
+          emitChange("reroute");
+        },
         onNodeHit: function (node, bead, effect) {
           renderer.notifyNodeHit(node, bead, effect);
           audio.playEvent("node_hit", effect ? effect.pitchDelta : 0);

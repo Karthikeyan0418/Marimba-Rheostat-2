@@ -1301,6 +1301,31 @@
       });
     }
 
+    function notifyBeadSpawn(lane, bead) {
+      if (!bead) return;
+      const color = bead.color || U.getChargeColor(bead.charge, theme);
+      spawnRipple(bead.x, bead.y, color, 40);
+      spawnBurst(bead.x, bead.y, theme.brassBright, 5, false);
+    }
+
+    function notifyDirectionChange(lane, bead, newDir) {
+      if (!bead) return;
+      const color = newDir === -1 ? theme.neonMagenta : theme.neonCyan;
+      spawnRipple(bead.x, bead.y, color, 48);
+      spawnBurst(bead.x, bead.y, color, 8, false);
+      spawnCallout(bead.x, bead.y - 22, newDir === -1 ? "← REV" : "FWD →", color);
+    }
+
+    function notifyBeadReroute(fromLane, toLane, bead, node) {
+      if (!node) return;
+      const color = toLane && toLane.id.indexOf("branch-1") !== -1 ? theme.neonMagenta : theme.neonCyan;
+      spawnRipple(node.position.x, node.position.y, color, 62);
+      spawnBurst(node.position.x, node.position.y, color, 9, false);
+      if (bead) {
+        bead.color = color;
+      }
+    }
+
     function notifyNodeHit(node, bead) {
       if (!node) return;
       const accent = node.type === "diverter"
@@ -1357,6 +1382,17 @@
 
         U.drawGlowHalo(ctx, bead.x, bead.y, 2, 24, beadColor, 0.9);
 
+        // Outer progress halo ring showing distance toward destination bar
+        if (typeof bead.progress === "number" && useLiveBeads) {
+          ctx.beginPath();
+          ctx.arc(bead.x, bead.y, 14.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * bead.progress);
+          ctx.strokeStyle = beadColor;
+          ctx.globalAlpha = 0.72;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
         ctx.beginPath();
         ctx.arc(bead.x, bead.y, 10.5, 0, Math.PI * 2);
         ctx.fillStyle = "#ffffff";
@@ -1365,12 +1401,16 @@
         ctx.lineWidth = 3;
         ctx.stroke();
 
+        // Directional inner core chevron oriented with live travel direction
         ctx.save();
         ctx.translate(bead.x, bead.y);
-        ctx.rotate(rc.time * 3.8);
+        ctx.rotate(typeof bead.angle === "number" ? bead.angle : rc.time * 3.8);
         ctx.fillStyle = beadColor;
         ctx.beginPath();
-        ctx.moveTo(0, -5); ctx.lineTo(5, 0); ctx.lineTo(0, 5); ctx.lineTo(-5, 0);
+        ctx.moveTo(5.5, 0);
+        ctx.lineTo(-3.5, -4);
+        ctx.lineTo(-1.5, 0);
+        ctx.lineTo(-3.5, 4);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
@@ -1550,6 +1590,9 @@
       resizeForDpr: resizeForDpr,
       drawVerificationScene: drawVerificationScene,
       drawAmphitheaterShowcase: drawAmphitheaterShowcase,
+      notifyBeadSpawn: notifyBeadSpawn,
+      notifyDirectionChange: notifyDirectionChange,
+      notifyBeadReroute: notifyBeadReroute,
       notifyNodeHit: notifyNodeHit,
       notifyBarStrike: notifyBarStrike,
       registerLayer: registerLayer,

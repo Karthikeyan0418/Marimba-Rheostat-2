@@ -119,6 +119,12 @@
       state: config.state || BeadState.QUEUED,
       result: null,
       speed: 0,
+      currentSpeed: 0,
+      direction: 1,
+      progress: 0,
+      ageSec: 0,
+      rerouteCount: 0,
+      reversalCount: 0,
       trail: [],
       triggeredNodeIds: new Set(),
     };
