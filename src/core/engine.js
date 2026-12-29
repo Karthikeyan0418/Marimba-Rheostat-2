@@ -21,6 +21,8 @@
 
     let currentLevel = null;
     let nodes = [];
+    let selectedNodeId = null;
+    let draggingNodeId = null;
     let rafId = null;
     let lastTimestamp = 0;
     let accumulator = 0;
@@ -47,18 +49,91 @@
       }
     }
 
+    function findNodeAtPoint(x, y) {
+      for (let i = nodes.length - 1; i >= 0; i -= 1) {
+        if (NS.CollisionSystem.hitTestNodeHandle(x, y, nodes[i])) {
+          return nodes[i];
+        }
+      }
+      return null;
+    }
+
+    function updateSliderFromPointer(node, x, y) {
+      if (!node || node.type === NS.RheostatType.DIVERTER) {
+        return;
+      }
+      const half = node.trackLength / 2;
+      const ratio = node.orientation === "horizontal"
+        ? (x - (node.position.x - half)) / node.trackLength
+        : (node.position.y + half - y) / node.trackLength;
+      NS.RheostatEntity.setValue(node, ratio);
+    }
+
     function handleCommand(command) {
-      // Architectural dispatch hook for future gameplay states.
       if (!command) {
         return;
       }
       if (command.type === "TOGGLE_MUTE") {
         audio.toggleMute();
-      } else if (command.type === "TOGGLE_PAUSE") {
+        return;
+      }
+      if (command.type === "TOGGLE_PAUSE") {
         if (fsm.getCurrent() === NS.GameState.PLAYING) {
           fsm.transition(NS.GameState.PAUSED);
         } else if (fsm.getCurrent() === NS.GameState.PAUSED) {
           fsm.transition(NS.GameState.PLAYING);
+        }
+        return;
+      }
+
+      if (!fsm.isInteractiveGameplay()) {
+        return;
+      }
+
+      if (command.type === "POINTER_MOVE") {
+        const hit = findNodeAtPoint(command.x, command.y);
+        nodes.forEach(function (n) { n.hovered = Boolean(hit && n.id === hit.id); });
+      } else if (command.type === "POINTER_DOWN") {
+        const hit = findNodeAtPoint(command.x, command.y);
+        nodes.forEach(function (n) { n.selected = Boolean(hit && n.id === hit.id); });
+        if (hit) {
+          selectedNodeId = hit.id;
+          if (hit.type === NS.RheostatType.DIVERTER) {
+            NS.RheostatEntity.setValue(hit, Math.round(hit.value) + 1);
+            draggingNodeId = null;
+          } else {
+            draggingNodeId = hit.id;
+            updateSliderFromPointer(hit, command.x, command.y);
+          }
+        } else {
+          selectedNodeId = null;
+          draggingNodeId = null;
+        }
+      } else if (command.type === "POINTER_DRAG" && draggingNodeId) {
+        const node = nodes.find(function (n) { return n.id === draggingNodeId; });
+        updateSliderFromPointer(node, command.x, command.y);
+      } else if (command.type === "POINTER_UP") {
+        draggingNodeId = null;
+      } else if (command.type === "SELECT_NODE_KEY") {
+        const match = nodes.find(function (n) { return n.keyBinding === command.key; });
+        if (match) {
+          selectedNodeId = match.id;
+          nodes.forEach(function (n) { n.selected = n.id === match.id; });
+        }
+      } else if (command.type === "ADJUST_NODE") {
+        const target = nodes.find(function (n) { return n.id === selectedNodeId; }) || nodes[0];
+        if (target && target.type !== NS.RheostatType.DIVERTER) {
+          NS.RheostatEntity.setValue(target, target.value + command.delta);
+        }
+      } else if (command.type === "CYCLE_OR_TOGGLE") {
+        const target = nodes.find(function (n) { return n.id === selectedNodeId; });
+        if (target && target.type === NS.RheostatType.DIVERTER) {
+          NS.RheostatEntity.setValue(target, Math.round(target.value) + 1);
+        } else if (nodes.length > 0) {
+          const idx = nodes.findIndex(function (n) { return n.id === selectedNodeId; });
+          const nextIdx = (idx + command.direction + nodes.length) % nodes.length;
+          selectedNodeId = nodes[nextIdx].id;
+          nodes.forEach(function (n, i) { n.selected = i === nextIdx; });
         }
       }
     }
@@ -124,7 +199,7 @@
       lastTimestamp = timestamp;
       const frameDt = Math.min(Math.max(rawDt, 0), config.loop.maxFrameDt);
 
-      if (motionEnabled) {
+      if (motionEnabled && fsm.getCurrent() !== NS.GameState.PAUSED) {
         visualTimeSec += frameDt;
       }
 
@@ -167,6 +242,7 @@
         fsm.transition(NS.GameState.MENU);
       }
       loadLevel(levelId || "level-3");
+      input.mount();
       const dpr = renderFrame();
       startLoop();
       return dpr;

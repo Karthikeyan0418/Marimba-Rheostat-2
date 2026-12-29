@@ -61,6 +61,31 @@
           keyBinding: "1",
         },
       ],
+      obstacles: [
+        {
+          id: "obs-a-gate",
+          type: "gate",
+          laneId: "lane-a",
+          position: { x: 645, y: 270 },
+          cycleBeats: 4,
+          openRatio: 0.58,
+          phaseOffset: 0,
+        },
+        {
+          id: "obs-a-bump-top",
+          type: "bumper",
+          position: { x: 265, y: 204 },
+          radius: 22,
+          label: "B1",
+        },
+        {
+          id: "obs-a-bump-bot",
+          type: "bumper",
+          position: { x: 265, y: 336 },
+          radius: 22,
+          label: "B2",
+        },
+      ],
       theme: { accent: "#e2a45c", backgroundTint: "#1c1613" },
     },
     {
@@ -148,6 +173,31 @@
           maxBoost: 0.8,
           locked: false,
           keyBinding: "2",
+        },
+      ],
+      obstacles: [
+        {
+          id: "obs-2-coil",
+          type: "static_coil",
+          position: { x: 315, y: 270 },
+          radius: 26,
+          pulseRate: 1.6,
+        },
+        {
+          id: "obs-2-gate",
+          type: "gate",
+          laneId: "lane-upper",
+          position: { x: 675, y: 195 },
+          cycleBeats: 4,
+          openRatio: 0.55,
+          phaseOffset: 0.25,
+        },
+        {
+          id: "obs-2-bumper",
+          type: "bumper",
+          position: { x: 675, y: 278 },
+          radius: 22,
+          label: "D1",
         },
       ],
       theme: { accent: "#d99b52", backgroundTint: "#1d1612" },
@@ -249,6 +299,31 @@
           keyBinding: "2",
         },
       ],
+      obstacles: [
+        {
+          id: "obs-3-coil",
+          type: "static_coil",
+          position: { x: 595, y: 270 },
+          radius: 28,
+          pulseRate: 1.9,
+        },
+        {
+          id: "obs-3-gate",
+          type: "gate",
+          laneId: "lane-branch-0",
+          position: { x: 640, y: 175 },
+          cycleBeats: 4,
+          openRatio: 0.56,
+          phaseOffset: 0.5,
+        },
+        {
+          id: "obs-3-bumper",
+          type: "bumper",
+          position: { x: 242, y: 204 },
+          radius: 20,
+          label: "R1",
+        },
+      ],
       theme: { accent: "#c96f44", backgroundTint: "#1a1312" },
     },
   ]);
@@ -290,6 +365,21 @@
         });
       }
     });
+    if (level.obstacles !== undefined && !Array.isArray(level.obstacles)) {
+      errors.push("obstacles must be an array when provided.");
+    } else {
+      (level.obstacles || []).forEach(function (obs) {
+        if (!obs.id) {
+          errors.push("Obstacle missing id.");
+        }
+        if (!obs.position || typeof obs.position.x !== "number" || typeof obs.position.y !== "number") {
+          errors.push("Obstacle " + (obs.id || "?") + " requires numeric position { x, y }.");
+        }
+        if (obs.laneId && !laneIds.has(obs.laneId)) {
+          errors.push("Obstacle " + (obs.id || "?") + " references unknown laneId: " + obs.laneId);
+        }
+      });
+    }
     return { valid: errors.length === 0, errors: errors };
   }
 
