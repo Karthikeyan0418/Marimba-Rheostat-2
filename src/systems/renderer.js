@@ -439,10 +439,11 @@
         U.strokePolyline(ctx, lane.points);
         ctx.setLineDash([]);
 
-        // Center power trace
+        // Center power trace with traveling energy pulse
+        const tracePulse = 0.25 + 0.2 * Math.sin(rc.time * 5 + laneIndex);
         ctx.strokeStyle = speedColor;
-        ctx.globalAlpha = 0.28 + Math.min(0.35, laneMult * 0.12);
-        ctx.lineWidth = 2;
+        ctx.globalAlpha = tracePulse + Math.min(0.35, laneMult * 0.12);
+        ctx.lineWidth = 2.4;
         U.strokePolyline(ctx, lane.points);
         ctx.globalAlpha = 1;
 
@@ -909,6 +910,14 @@
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
 
+      if (isHighlighted || pulse > 0.15) {
+        const orbAngle = time * 3.5;
+        ctx.beginPath();
+        ctx.arc(nx + Math.cos(orbAngle) * ringR, ny + Math.sin(orbAngle) * ringR, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+      }
+
       // Brass housing shell
       U.roundedRectPath(ctx, nx - 22, ny - halfTrack - 14, 44, node.trackLength + 28, 14);
       const shellGrad = ctx.createLinearGradient(nx - 22, ny - halfTrack, nx + 22, ny + halfTrack);
@@ -1364,7 +1373,10 @@
           : theme.neonMagenta;
       showcase.barPulses[lane.id] = 1;
       spawnRipple(lane.marimbaBar.x, lane.marimbaBar.y, color, 68);
-      spawnBurst(lane.marimbaBar.x, lane.marimbaBar.y, color, 11, true);
+      if (quality === "PERFECT") {
+        spawnRipple(lane.marimbaBar.x, lane.marimbaBar.y, theme.ivory, 88);
+      }
+      spawnBurst(lane.marimbaBar.x, lane.marimbaBar.y, color, quality === "PERFECT" ? 15 : 11, true);
 
       const noteLabel = lane.marimbaBar.note || "";
       const tag = quality === "OFF_TUNE" && evalRes && evalRes.tendency
