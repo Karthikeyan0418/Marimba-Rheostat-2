@@ -39,20 +39,62 @@
   // Expose initialized engine for debugging and future gameplay boot hooks.
   NS.engine = engine;
 
-  function render() {
-    engine.renderFrame();
+  // Wire responsive stage visual preview selector buttons
+  const stageButtons = Array.from(document.querySelectorAll("[data-level-id]"));
+  stageButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const levelId = btn.getAttribute("data-level-id");
+      if (!levelId) {
+        return;
+      }
+      engine.loadLevel(levelId);
+      stageButtons.forEach(function (other) {
+        other.classList.toggle("is-active", other === btn);
+      });
+      engine.renderFrame();
+    });
+  });
+
+  // Wire motion pause/resume toggle with prefers-reduced-motion respect
+  const motionBtn = document.getElementById("toggleMotionBtn");
+  const prefersReducedMotion =
+    typeof global.matchMedia === "function" &&
+    global.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function syncMotionButton() {
+    if (!motionBtn) {
+      return;
+    }
+    const enabled = engine.isMotionEnabled();
+    motionBtn.textContent = enabled ? "Pause Motion" : "Resume Motion";
+    motionBtn.setAttribute("aria-pressed", enabled ? "false" : "true");
   }
 
-  const dpr = engine.bootVerification();
-  global.addEventListener("resize", render);
+  if (prefersReducedMotion) {
+    engine.setMotionEnabled(false);
+  }
+  syncMotionButton();
 
-  console.info("MARIMBA RHEOSTAT canvas initialized.", {
+  if (motionBtn) {
+    motionBtn.addEventListener("click", function () {
+      engine.setMotionEnabled(!engine.isMotionEnabled());
+      syncMotionButton();
+    });
+  }
+
+  const dpr = engine.bootShowcase("level-3");
+  global.addEventListener("resize", function () {
+    engine.renderFrame();
+  });
+
+  console.info("MARIMBA RHEOSTAT amphitheater showcase initialized.", {
     width: NS.CONFIG.canvas.logicalWidth,
     height: NS.CONFIG.canvas.logicalHeight,
     dpr: dpr,
     state: engine.getState(),
     version: NS.CONFIG.version,
     levelsDefined: NS.LevelRegistry.getAll().length,
+    motionEnabled: engine.isMotionEnabled(),
     assets: NS.CONFIG.assets,
   });
 })(window);

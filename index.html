@@ -2,27 +2,67 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="MARIMBA RHEOSTAT — 2D HTML5 Canvas game project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#140a2a">
+  <meta name="description" content="MARIMBA RHEOSTAT — 2D HTML5 Canvas arcade game in a luminous percussion amphitheater.">
   <title>MARIMBA RHEOSTAT</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+  <div class="backdrop-glow" aria-hidden="true">
+    <span class="orb orb--cyan"></span>
+    <span class="orb orb--magenta"></span>
+    <span class="orb orb--gold"></span>
+  </div>
+
   <main class="stage">
     <header class="header">
+      <div class="marquee-badge">
+        <span class="marquee-dot" aria-hidden="true"></span>
+        <span>Percussion Amphitheater &middot; Live Visual Preview</span>
+      </div>
       <h1 class="title">MARIMBA RHEOSTAT</h1>
-      <p class="subtitle">2D Game Project &middot; Canvas Verification</p>
+      <p class="subtitle">2D Arcade Machinery &amp; Acoustic Resonance Stage</p>
     </header>
 
-    <div class="canvas-frame">
-      <canvas id="gameCanvas" width="960" height="540" aria-label="MARIMBA RHEOSTAT game canvas">
-        Your browser does not support the HTML5 Canvas element.
-      </canvas>
+    <div class="cabinet-shell">
+      <div class="canvas-frame">
+        <span class="rivet rivet--tl" aria-hidden="true"></span>
+        <span class="rivet rivet--tr" aria-hidden="true"></span>
+        <span class="rivet rivet--bl" aria-hidden="true"></span>
+        <span class="rivet rivet--br" aria-hidden="true"></span>
+
+        <canvas id="gameCanvas" width="960" height="540" aria-label="MARIMBA RHEOSTAT percussion amphitheater canvas">
+          Your browser does not support the HTML5 Canvas element.
+        </canvas>
+      </div>
     </div>
 
-    <p id="canvasStatus" class="status" role="status">Initializing canvas&hellip;</p>
+    <section class="control-dock" aria-label="Stage visual preview controls">
+      <div class="stage-selector" role="group" aria-label="Preview stage">
+        <span class="dock-label">Stage</span>
+        <button type="button" class="dock-btn" data-level-id="level-1">01 Warm Pine</button>
+        <button type="button" class="dock-btn" data-level-id="level-2">02 Brass Rail</button>
+        <button type="button" class="dock-btn is-active" data-level-id="level-3">03 Rosewood Split</button>
+      </div>
+
+      <div class="dock-actions">
+        <button type="button" id="toggleMotionBtn" class="dock-btn dock-btn--accent" aria-pressed="false">
+          Pause Motion
+        </button>
+        <p id="canvasStatus" class="status" role="status">Initializing canvas&hellip;</p>
+      </div>
+    </section>
+
+    <footer class="dock-legend" aria-label="Machinery legend">
+      <span class="legend-item"><span class="swatch swatch--attenuator" aria-hidden="true"></span>Attenuator Coil</span>
+      <span class="legend-item"><span class="swatch swatch--booster" aria-hidden="true"></span>Booster Coil</span>
+      <span class="legend-item"><span class="swatch swatch--diverter" aria-hidden="true"></span>Rotary Diverter</span>
+      <span class="legend-item"><span class="swatch swatch--bar" aria-hidden="true"></span>Marimba Resonator</span>
+    </footer>
+
     <noscript>
-      <p class="status status--error">JavaScript is required to initialize the HTML5 Canvas.</p>
+      <p class="status status--error">JavaScript is required to render the MARIMBA RHEOSTAT amphitheater canvas.</p>
     </noscript>
   </main>
 

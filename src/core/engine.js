@@ -24,6 +24,8 @@
     let rafId = null;
     let lastTimestamp = 0;
     let accumulator = 0;
+    let visualTimeSec = 0;
+    let motionEnabled = true;
 
     const input = NS.InputSystem.create(
       canvas,
@@ -89,16 +91,25 @@
     }
 
     function renderFrame() {
-      const dpr = renderer.render(fsm.getCurrent(), {
-        level: currentLevel,
-        nodes: nodes,
-        conveyor: conveyorSystem.getSnapshot(),
-        progression: progression.getRunSnapshot(),
-      });
+      const dpr = renderer.render(
+        fsm.getCurrent(),
+        {
+          level: currentLevel,
+          nodes: nodes,
+          conveyor: conveyorSystem.getSnapshot(),
+          progression: progression.getRunSnapshot(),
+        },
+        visualTimeSec
+      );
+      const dprLabel = dpr.toFixed(2).replace(/\.00$/, "");
       if (fsm.getCurrent() === NS.GameState.VERIFICATION || fsm.getCurrent() === NS.GameState.BOOT) {
-        const dprLabel = dpr.toFixed(2).replace(/\.00$/, "");
         setStatus(
           "Canvas 2D ready — " + config.canvas.logicalWidth + " × " + config.canvas.logicalHeight + " (DPR " + dprLabel + ")",
+          "ok"
+        );
+      } else if (currentLevel) {
+        setStatus(
+          "Live Canvas 2D · " + config.canvas.logicalWidth + " × " + config.canvas.logicalHeight + " (DPR " + dprLabel + ")",
           "ok"
         );
       }
@@ -112,6 +123,10 @@
       const rawDt = (timestamp - lastTimestamp) / 1000;
       lastTimestamp = timestamp;
       const frameDt = Math.min(Math.max(rawDt, 0), config.loop.maxFrameDt);
+
+      if (motionEnabled) {
+        visualTimeSec += frameDt;
+      }
 
       accumulator += frameDt;
       while (accumulator >= config.loop.fixedDt) {
@@ -145,13 +160,33 @@
       return dpr;
     }
 
+    function bootShowcase(levelId) {
+      if (fsm.getCurrent() === NS.GameState.BOOT) {
+        fsm.transition(NS.GameState.MENU);
+      } else if (fsm.getCurrent() === NS.GameState.VERIFICATION) {
+        fsm.transition(NS.GameState.MENU);
+      }
+      loadLevel(levelId || "level-3");
+      const dpr = renderFrame();
+      startLoop();
+      return dpr;
+    }
+
+    function setMotionEnabled(enabled) {
+      motionEnabled = Boolean(enabled);
+      return motionEnabled;
+    }
+
     return {
       bootVerification: bootVerification,
+      bootShowcase: bootShowcase,
       loadLevel: loadLevel,
       step: step,
       renderFrame: renderFrame,
       startLoop: startLoop,
       stopLoop: stopLoop,
+      setMotionEnabled: setMotionEnabled,
+      isMotionEnabled: function () { return motionEnabled; },
       transition: fsm.transition,
       getState: fsm.getCurrent,
       mountInput: input.mount,
