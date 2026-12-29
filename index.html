@@ -35,6 +35,222 @@
         <canvas id="gameCanvas" width="960" height="540" aria-label="MARIMBA RHEOSTAT percussion amphitheater canvas">
           Your browser does not support the HTML5 Canvas element.
         </canvas>
+
+        <!-- Interactive Menu & State Overlays floating over the live amphitheater -->
+        <div id="menuLayer" class="menu-layer" data-state="MENU" aria-live="polite">
+          <!-- Main Menu -->
+          <section class="menu-panel menu-panel--main" data-panel="MENU" aria-label="Main Menu">
+            <div class="menu-brand">
+              <p class="menu-kicker">Welcome to the Amphitheater</p>
+              <h2 class="menu-heading">MARIMBA RHEOSTAT</h2>
+              <p class="menu-tagline">Tune the coils &middot; Ride the rhythm &middot; Light the stage</p>
+            </div>
+
+            <nav class="menu-nav" aria-label="Primary menu">
+              <button type="button" class="menu-btn menu-btn--primary" data-action="play">
+                <span class="menu-btn__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                </span>
+                <span class="menu-btn__label">Play Game</span>
+                <span class="menu-btn__chev" aria-hidden="true">&rsaquo;</span>
+              </button>
+
+              <button type="button" class="menu-btn" data-action="levels">
+                <span class="menu-btn__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                </span>
+                <span class="menu-btn__label">Level Selection</span>
+                <span class="menu-btn__chev" aria-hidden="true">&rsaquo;</span>
+              </button>
+
+              <button type="button" class="menu-btn" data-action="how-to-play">
+                <span class="menu-btn__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.1-2.4 3.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+                </span>
+                <span class="menu-btn__label">How to Play</span>
+                <span class="menu-btn__chev" aria-hidden="true">&rsaquo;</span>
+              </button>
+
+              <button type="button" class="menu-btn" data-action="settings">
+                <span class="menu-btn__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </span>
+                <span class="menu-btn__label">Settings</span>
+                <span class="menu-btn__chev" aria-hidden="true">&rsaquo;</span>
+              </button>
+
+              <button type="button" class="menu-btn" data-action="credits">
+                <span class="menu-btn__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                </span>
+                <span class="menu-btn__label">Credits</span>
+                <span class="menu-btn__chev" aria-hidden="true">&rsaquo;</span>
+              </button>
+            </nav>
+
+            <p class="menu-hint">Enter to start &middot; Esc to return</p>
+          </section>
+
+          <!-- Level Selection -->
+          <section class="menu-panel menu-panel--sub" data-panel="LEVEL_SELECT" aria-label="Level Selection" hidden>
+            <div class="subpanel-header">
+              <div>
+                <p class="menu-kicker">Choose Your Stage</p>
+                <h2 class="subpanel-title">Level Selection</h2>
+              </div>
+              <button type="button" class="back-btn" data-action="back">&larr; Menu</button>
+            </div>
+            <div id="levelGrid" class="level-grid" role="list"></div>
+          </section>
+
+          <!-- How to Play -->
+          <section class="menu-panel menu-panel--sub" data-panel="HOW_TO_PLAY" aria-label="How to Play" hidden>
+            <div class="subpanel-header">
+              <div>
+                <p class="menu-kicker">Conductor's Guide</p>
+                <h2 class="subpanel-title">How to Play</h2>
+              </div>
+              <button type="button" class="back-btn" data-action="back">&larr; Menu</button>
+            </div>
+            <div class="guide-grid">
+              <article class="guide-card">
+                <h3 class="guide-card__title">1. Track the Beads</h3>
+                <p class="guide-card__text">Glowing signal beads roll out along each brass conveyor belt in sync with the stage BPM.</p>
+              </article>
+              <article class="guide-card">
+                <h3 class="guide-card__title">2. Tune Rheostat Nodes</h3>
+                <p class="guide-card__text">Adjust <strong>Attenuator</strong>, <strong>Booster</strong>, and <strong>Diverter</strong> nodes so beads arrive at the ideal resonance charge.</p>
+              </article>
+              <article class="guide-card">
+                <h3 class="guide-card__title">3. Strike Marimba Bars</h3>
+                <p class="guide-card__text">Hit inside the green target band to score <strong>PERFECT</strong> notes, build combos, and earn up to 3 stars.</p>
+              </article>
+              <article class="guide-card">
+                <h3 class="guide-card__title">Controls</h3>
+                <p class="guide-card__text"><kbd>1&ndash;9</kbd> select node &middot; <kbd>&uarr;&darr;</kbd> / <kbd>WS</kbd> tune &middot; <kbd>Space</kbd> / <kbd>P</kbd> pause &middot; <kbd>M</kbd> mute &middot; <kbd>Esc</kbd> back</p>
+              </article>
+            </div>
+          </section>
+
+          <!-- Settings -->
+          <section class="menu-panel menu-panel--sub" data-panel="SETTINGS" aria-label="Settings" hidden>
+            <div class="subpanel-header">
+              <div>
+                <p class="menu-kicker">Cabinet Preferences</p>
+                <h2 class="subpanel-title">Settings</h2>
+              </div>
+              <button type="button" class="back-btn" data-action="back">&larr; Menu</button>
+            </div>
+            <div class="settings-list">
+              <div class="setting-row">
+                <div>
+                  <div class="setting-row__title">Amphitheater Motion</div>
+                  <div class="setting-row__desc">Enable spotlights, gears, and bead showcase animations</div>
+                </div>
+                <button type="button" id="settingMotionBtn" class="toggle-btn" aria-pressed="true">On</button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-row__title">Audio Mute</div>
+                  <div class="setting-row__desc">Silence marimba notes and machinery sound cues</div>
+                </div>
+                <button type="button" id="settingMuteBtn" class="toggle-btn" aria-pressed="false">Unmuted</button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-row__title">Master Volume</div>
+                  <div class="setting-row__desc">Adjust output gain for future Web Audio playback</div>
+                </div>
+                <div class="volume-control">
+                  <input id="settingVolumeRange" type="range" min="0" max="100" value="80" aria-label="Master Volume">
+                  <span id="settingVolumeValue" class="volume-value">80%</span>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-row__title">Reset Saved Progress</div>
+                  <div class="setting-row__desc">Clear unlocked stages, star ratings, and high scores</div>
+                </div>
+                <button type="button" id="settingResetBtn" class="danger-btn">Reset</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Credits -->
+          <section class="menu-panel menu-panel--sub" data-panel="CREDITS" aria-label="Credits" hidden>
+            <div class="subpanel-header">
+              <div>
+                <p class="menu-kicker">Behind the Stage</p>
+                <h2 class="subpanel-title">Credits</h2>
+              </div>
+              <button type="button" class="back-btn" data-action="back">&larr; Menu</button>
+            </div>
+            <div class="credits-box">
+              <div class="credit-item">
+                <span class="credit-role">Game Concept &amp; Direction</span>
+                <span class="credit-name">Karthikeyan0418</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">Architecture &amp; Rendering</span>
+                <span class="credit-name">HTML5 Canvas 2D &middot; CSS3 &middot; Vanilla JS</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">Environment Design</span>
+                <span class="credit-name">Percussion Amphitheater Arcade Suite</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">Build Version</span>
+                <span id="creditsVersion" class="credit-name">0.2.0-arch</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Level Intro (Transition Target from Play Game / Level Selection) -->
+          <section class="menu-panel menu-panel--sub" data-panel="LEVEL_INTRO" aria-label="Stage Ready" hidden>
+            <div class="subpanel-header">
+              <div>
+                <p id="introKicker" class="menu-kicker">Stage 01</p>
+                <h2 id="introTitle" class="subpanel-title">Warm Pine</h2>
+              </div>
+              <button type="button" class="back-btn" data-action="levels">&larr; Stages</button>
+            </div>
+            <p id="introMeta" class="intro-meta">84 BPM &middot; 1 Conveyor Lane &middot; 1 Rheostat Node</p>
+            <p class="intro-note">Gameplay simulation will activate here in the next milestone. Stage preview is live behind this card.</p>
+            <div class="intro-actions">
+              <button type="button" class="menu-btn menu-btn--primary" data-action="enter-stage">
+                <span class="menu-btn__label">Enter Stage</span>
+                <span class="menu-btn__chev" aria-hidden="true">&rsaquo;</span>
+              </button>
+              <button type="button" class="back-btn" data-action="back">Main Menu</button>
+            </div>
+          </section>
+
+          <!-- Compact HUD Bar when in PLAYING -->
+          <div class="playing-hud" data-panel="PLAYING" hidden>
+            <span id="playingStageLabel" class="playing-hud__badge">STAGE 01</span>
+            <div class="playing-hud__actions">
+              <button type="button" class="hud-chip" data-action="pause">Pause</button>
+              <button type="button" class="hud-chip" data-action="back">Menu</button>
+            </div>
+          </div>
+
+          <!-- Paused Overlay -->
+          <section class="menu-panel menu-panel--compact" data-panel="PAUSED" aria-label="Paused" hidden>
+            <p class="menu-kicker">Simulation Halted</p>
+            <h2 class="subpanel-title">Paused</h2>
+            <div class="menu-nav menu-nav--compact">
+              <button type="button" class="menu-btn menu-btn--primary" data-action="resume">
+                <span class="menu-btn__label">Resume</span>
+              </button>
+              <button type="button" class="menu-btn" data-action="levels">
+                <span class="menu-btn__label">Level Selection</span>
+              </button>
+              <button type="button" class="menu-btn" data-action="back">
+                <span class="menu-btn__label">Main Menu</span>
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
 
@@ -79,6 +295,7 @@
   <script src="./src/systems/audio.js" defer></script>
   <script src="./src/systems/renderer.js" defer></script>
   <script src="./src/core/engine.js" defer></script>
+  <script src="./src/ui/menu.js" defer></script>
   <script src="./game.js" defer></script>
 </body>
 </html>

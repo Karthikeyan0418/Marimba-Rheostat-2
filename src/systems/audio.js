@@ -10,6 +10,7 @@
   function createAudioSystem() {
     let muted = false;
     let unlocked = false;
+    let volume = 0.8;
 
     function unlock() {
       // Placeholder: create/resume Web Audio AudioContext on first user gesture.
@@ -29,11 +30,21 @@
       // Placeholder: UI click, diverter clack, level complete chord, fail buzz.
     }
 
+    function setVolume(value) {
+      const n = Number(value);
+      if (Number.isFinite(n)) {
+        volume = Math.max(0, Math.min(1, n));
+      }
+      return volume;
+    }
+
     return {
       unlock: unlock,
       playBarNote: playBarNote,
       setNodeHum: setNodeHum,
       playEvent: playEvent,
+      setVolume: setVolume,
+      getVolume: function () { return volume; },
       setMuted: function (value) { muted = Boolean(value); },
       toggleMute: function () { muted = !muted; return muted; },
       isMuted: function () { return muted; },

@@ -189,6 +189,7 @@
       isMotionEnabled: function () { return motionEnabled; },
       transition: fsm.transition,
       getState: fsm.getCurrent,
+      getCurrentLevel: function () { return currentLevel; },
       mountInput: input.mount,
       unmountInput: input.unmount,
       systems: Object.freeze({

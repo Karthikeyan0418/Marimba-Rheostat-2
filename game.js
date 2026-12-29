@@ -41,6 +41,13 @@
 
   // Wire responsive stage visual preview selector buttons
   const stageButtons = Array.from(document.querySelectorAll("[data-level-id]"));
+
+  function syncStageButtons(activeLevelId) {
+    stageButtons.forEach(function (btn) {
+      btn.classList.toggle("is-active", btn.getAttribute("data-level-id") === activeLevelId);
+    });
+  }
+
   stageButtons.forEach(function (btn) {
     btn.addEventListener("click", function () {
       const levelId = btn.getAttribute("data-level-id");
@@ -48,9 +55,7 @@
         return;
       }
       engine.loadLevel(levelId);
-      stageButtons.forEach(function (other) {
-        other.classList.toggle("is-active", other === btn);
-      });
+      syncStageButtons(levelId);
       engine.renderFrame();
     });
   });
@@ -61,6 +66,8 @@
     typeof global.matchMedia === "function" &&
     global.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  let menuUI = null;
+
   function syncMotionButton() {
     if (!motionBtn) {
       return;
@@ -68,6 +75,9 @@
     const enabled = engine.isMotionEnabled();
     motionBtn.textContent = enabled ? "Pause Motion" : "Resume Motion";
     motionBtn.setAttribute("aria-pressed", enabled ? "false" : "true");
+    if (menuUI) {
+      menuUI.syncSettingsUI();
+    }
   }
 
   if (prefersReducedMotion) {
@@ -83,6 +93,15 @@
   }
 
   const dpr = engine.bootShowcase("level-3");
+
+  if (NS.MenuUI && typeof NS.MenuUI.create === "function") {
+    menuUI = NS.MenuUI.create(engine, {
+      onStageChange: syncStageButtons,
+      onMotionChange: syncMotionButton,
+    });
+    NS.menuUI = menuUI;
+  }
+
   global.addEventListener("resize", function () {
     engine.renderFrame();
   });
@@ -95,6 +114,7 @@
     version: NS.CONFIG.version,
     levelsDefined: NS.LevelRegistry.getAll().length,
     motionEnabled: engine.isMotionEnabled(),
+    menuMounted: Boolean(menuUI),
     assets: NS.CONFIG.assets,
   });
 })(window);

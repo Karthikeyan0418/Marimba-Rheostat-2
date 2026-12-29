@@ -141,15 +141,26 @@
       };
     }
 
+    function resetSavedProgress() {
+      persisted = { unlockedLevelIndex: 1, levels: {} };
+      storage.save(persisted);
+      return getSavedProgress();
+    }
+
+    function getSavedProgress() {
+      return JSON.parse(JSON.stringify(persisted));
+    }
+
     return {
       resetRun: resetRun,
+      resetSavedProgress: resetSavedProgress,
       recordOutcome: recordOutcome,
       finalizeLevel: finalizeLevel,
       getMultiplier: getMultiplier,
       getAccuracy: computeAccuracy,
       isFailed: function () { return run.integrity <= 0; },
       getRunSnapshot: function () { return Object.assign({}, run, { multiplier: getMultiplier() }); },
-      getSavedProgress: function () { return JSON.parse(JSON.stringify(persisted)); },
+      getSavedProgress: getSavedProgress,
     };
   }
 
