@@ -35,11 +35,15 @@
     const speedPresetBtns = Array.from(document.querySelectorAll ? document.querySelectorAll("[data-speed-preset]") : []);
     const telScore = document.getElementById("telScore");
     const telCombo = document.getElementById("telCombo");
+    const telIntegrity = document.getElementById("telIntegrity");
     const telAccuracy = document.getElementById("telAccuracy");
     const telOrbs = document.getElementById("telOrbs");
     const telPitch = document.getElementById("telPitch");
     const telNode = document.getElementById("telNode");
     const resetRheostatsBtn = document.getElementById("resetRheostatsBtn");
+    const goScore = document.getElementById("goScore");
+    const goCollisions = document.getElementById("goCollisions");
+    const goAccuracy = document.getElementById("goAccuracy");
 
     let resetArmed = false;
 
@@ -261,6 +265,12 @@
       if (telCombo) {
         telCombo.textContent = tel.combo + " (" + formatMult(tel.multiplier) + ")";
       }
+      if (telIntegrity) {
+        telIntegrity.textContent = tel.integrity + "/" + tel.integrityMax;
+        if (telIntegrity.parentElement && telIntegrity.parentElement.classList) {
+          telIntegrity.parentElement.classList.toggle("is-low", tel.integrity <= 2);
+        }
+      }
       if (telAccuracy) {
         telAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";
       }
@@ -308,6 +318,11 @@
         syncSettingsUI();
       } else if (state === GameState.LEVEL_INTRO || state === GameState.PLAYING) {
         renderIntroInfo();
+      } else if (state === GameState.GAME_OVER && engine.getTelemetrySnapshot) {
+        const tel = engine.getTelemetrySnapshot();
+        if (goScore) goScore.textContent = String(tel.score);
+        if (goCollisions) goCollisions.textContent = String(tel.collisions || 0);
+        if (goAccuracy) goAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";
       }
     }
 
@@ -347,6 +362,11 @@
           break;
         case "resume":
           engine.transition(GameState.PLAYING);
+          break;
+        case "retry":
+          if (typeof engine.retryCurrentLevel === "function") {
+            engine.retryCurrentLevel();
+          }
           break;
         case "back":
           engine.transition(GameState.MENU);
@@ -445,7 +465,7 @@
     const unsubscribeChange = typeof engine.subscribeChange === "function"
       ? engine.subscribeChange(function (reason) {
           syncTelemetryUI();
-          if (reason !== "strike" && reason !== "select" && reason !== "spawn" && reason !== "reroute" && reason !== "direction" && conveyorControls && !conveyorControls.hidden) {
+          if (reason !== "strike" && reason !== "select" && reason !== "spawn" && reason !== "reroute" && reason !== "direction" && reason !== "collision" && conveyorControls && !conveyorControls.hidden) {
             renderConveyorControls();
           }
         })

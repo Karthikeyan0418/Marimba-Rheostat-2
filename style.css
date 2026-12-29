@@ -1169,6 +1169,27 @@ body {
   color: var(--neon-cyan);
 }
 
+.tel-pill--integrity strong {
+  color: var(--neon-emerald);
+}
+
+.tel-pill--integrity.is-low strong {
+  color: var(--status-error);
+}
+
+.menu-kicker--danger,
+.subpanel-title--danger {
+  color: var(--status-error);
+}
+
+.gameover-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+
 .telemetry-strip .preset-btn {
   margin-left: auto;
 }

@@ -47,6 +47,7 @@
       callouts: [],
       barPulses: {},
       nodePulses: {},
+      impactFlash: 0,
       spawnTimer: 0.15,
       branchToggle: 0,
       lastTime: 0,
@@ -689,10 +690,10 @@
     function drawGateObstacle(obs, time, bpm) {
       const gx = obs.position.x;
       const gy = obs.position.y;
-      const cycleBeats = obs.cycleBeats || 4;
-      const openRatio = typeof obs.openRatio === "number" ? obs.openRatio : 0.55;
-      const phase = ((time * (bpm / 60)) / cycleBeats + (obs.phaseOffset || 0)) % 1;
-      const isOpen = phase < openRatio;
+      const gateState = NS.CollisionSystem.getGateState(obs, time, bpm);
+      const phase = gateState.phase;
+      const openRatio = gateState.openRatio;
+      const isOpen = gateState.isOpen;
 
       // Smooth slide factor (0 = closed, 1 = open)
       let slide = isOpen ? 1 : 0;
@@ -1285,6 +1286,7 @@
         c.y += c.vy * dt;
         return c.life > 0;
       });
+      showcase.impactFlash = Math.max(0, (showcase.impactFlash || 0) - dt * 2.8);
     }
 
     function spawnCallout(x, y, text, color) {
@@ -1324,6 +1326,15 @@
       if (bead) {
         bead.color = color;
       }
+    }
+
+    function notifyObstacleCollision(obs, bead) {
+      const cx = (bead && bead.x) || (obs && obs.position && obs.position.x) || width / 2;
+      const cy = (bead && bead.y) || (obs && obs.position && obs.position.y) || height / 2;
+      showcase.impactFlash = 0.85;
+      spawnRipple(cx, cy, theme.error, 76);
+      spawnBurst(cx, cy, theme.neonMagenta, 14, false);
+      spawnCallout(cx, cy - 26, "COLLISION!", theme.error);
     }
 
     function notifyNodeHit(node, bead) {
@@ -1461,6 +1472,16 @@
         });
         ctx.restore();
       });
+
+      // Stage impact border vignette on obstacle collision
+      if (showcase.impactFlash > 0) {
+        ctx.save();
+        ctx.strokeStyle = theme.error;
+        ctx.globalAlpha = showcase.impactFlash * 0.65;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, width - 10, height - 10);
+        ctx.restore();
+      }
     }
 
     function renderLayerAmbient(rc) {
@@ -1593,6 +1614,7 @@
       notifyBeadSpawn: notifyBeadSpawn,
       notifyDirectionChange: notifyDirectionChange,
       notifyBeadReroute: notifyBeadReroute,
+      notifyObstacleCollision: notifyObstacleCollision,
       notifyNodeHit: notifyNodeHit,
       notifyBarStrike: notifyBarStrike,
       registerLayer: registerLayer,

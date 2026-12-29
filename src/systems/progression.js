@@ -64,6 +64,7 @@
         score: 0,
         combo: 0,
         maxCombo: 0,
+        collisions: 0,
         integrity: integrityMax,
         integrityMax: integrityMax,
         starThresholds: starThresholds,
@@ -117,6 +118,13 @@
       }
     }
 
+    function recordObstacleCollision() {
+      run.collisions += 1;
+      run.combo = 0;
+      run.counts.MISSED += 1;
+      run.integrity = Math.max(0, run.integrity - 1);
+    }
+
     function finalizeLevel(levelConfig) {
       const accuracy = computeAccuracy();
       const stars = computeStars(accuracy);
@@ -155,6 +163,7 @@
       resetRun: resetRun,
       resetSavedProgress: resetSavedProgress,
       recordOutcome: recordOutcome,
+      recordObstacleCollision: recordObstacleCollision,
       finalizeLevel: finalizeLevel,
       getMultiplier: getMultiplier,
       getAccuracy: computeAccuracy,

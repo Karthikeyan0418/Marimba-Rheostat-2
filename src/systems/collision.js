@@ -84,6 +84,81 @@
     );
   }
 
+  /**
+   * Canonical rhythmic shutter-gate state shared by both collision detection
+   * and rendering so visual open/closed state and hitbox state never desync.
+   */
+  function getGateState(obs, timeSec, bpm) {
+    const cycleBeats = (obs && obs.cycleBeats) || 4;
+    const openRatio = obs && typeof obs.openRatio === "number" ? obs.openRatio : 0.55;
+    const phaseOffset = (obs && obs.phaseOffset) || 0;
+    const beatsPerSec = (bpm || 96) / 60;
+    const phase = (((timeSec || 0) * beatsPerSec) / cycleBeats + phaseOffset) % 1;
+    const normalizedPhase = phase < 0 ? phase + 1 : phase;
+    return {
+      phase: normalizedPhase,
+      openRatio: openRatio,
+      isOpen: normalizedPhase < openRatio,
+    };
+  }
+
+  /**
+   * Reliable swept collision test between a moving orb and an obstacle.
+   * Prevents false positives via:
+   * - Inactive/resolved state guard
+   * - Per-orb collidedObstacleIds debounce
+   * - Lane-scoping on rhythmic gates + open-gate bypass
+   * - Forgiving 2px inner margin on circular bumpers/coils
+   */
+  function checkBeadObstacleCollision(bead, obs, timeSec, bpm) {
+    if (!bead || !obs || !obs.position) {
+      return false;
+    }
+    if (bead.state && bead.state !== "TRAVELING") {
+      return false;
+    }
+    if (bead.collidedObstacleIds && bead.collidedObstacleIds.has(obs.id)) {
+      return false;
+    }
+
+    const beadR = bead.radius || 12;
+
+    if (obs.type === "gate") {
+      if (obs.laneId && bead.laneId !== obs.laneId) {
+        return false;
+      }
+      const gate = getGateState(obs, timeSec, bpm);
+      if (gate.isOpen) {
+        return false;
+      }
+      const gateHalfW = 6;
+      const dist = distancePointToSegment(
+        obs.position.x,
+        obs.position.y,
+        bead.prevX,
+        bead.prevY,
+        bead.x,
+        bead.y
+      );
+      return dist <= gateHalfW + beadR * 0.75;
+    }
+
+    if (obs.type === "bumper" || obs.type === "static_coil") {
+      const obsR = Math.max(4, (obs.radius || 22) - 2);
+      const dist = distancePointToSegment(
+        obs.position.x,
+        obs.position.y,
+        bead.prevX,
+        bead.prevY,
+        bead.x,
+        bead.y
+      );
+      return dist <= obsR + beadR * 0.85;
+    }
+
+    return false;
+  }
+
   function evaluateResonance(charge, idealCharge, tolerance) {
     const perfectRatio = (NS.CONFIG && NS.CONFIG.collision.perfectRatio) || 0.45;
     const diff = Math.abs(charge - idealCharge);
@@ -104,6 +179,8 @@
     hitTestNodeHandle: hitTestNodeHandle,
     checkBeadNodeCollision: checkBeadNodeCollision,
     checkBeadBarCollision: checkBeadBarCollision,
+    checkBeadObstacleCollision: checkBeadObstacleCollision,
+    getGateState: getGateState,
     evaluateResonance: evaluateResonance,
   });
 })(window);

@@ -115,9 +115,18 @@
           freq = 660;
           dur = 0.075;
           amp = volume * 0.09;
+        } else if (sfxId === "collision") {
+          osc.type = "sawtooth";
+          freq = 175;
+          dur = 0.19;
+          amp = volume * 0.16;
+          osc.frequency.setValueAtTime(175, now);
+          osc.frequency.exponentialRampToValueAtTime(68, now + dur);
         }
 
-        osc.frequency.setValueAtTime(freq, now);
+        if (sfxId !== "collision") {
+          osc.frequency.setValueAtTime(freq, now);
+        }
         g.gain.setValueAtTime(0.0001, now);
         g.gain.exponentialRampToValueAtTime(amp, now + 0.005);
         g.gain.exponentialRampToValueAtTime(0.0001, now + dur);

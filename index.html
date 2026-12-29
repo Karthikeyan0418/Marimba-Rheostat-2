@@ -250,6 +250,29 @@
               </button>
             </div>
           </section>
+
+          <!-- Game Over Overlay (Failure Condition) -->
+          <section class="menu-panel menu-panel--compact" data-panel="GAME_OVER" aria-label="Stage Failed" hidden>
+            <p class="menu-kicker menu-kicker--danger">Integrity Depleted</p>
+            <h2 class="subpanel-title subpanel-title--danger">Stage Failed</h2>
+            <p id="gameOverReason" class="intro-note">An obstacle collision depleted conveyor integrity.</p>
+            <div class="gameover-stats">
+              <span class="tel-pill">SCORE <strong id="goScore">0</strong></span>
+              <span class="tel-pill">COLLISIONS <strong id="goCollisions">0</strong></span>
+              <span class="tel-pill">ACC <strong id="goAccuracy">0%</strong></span>
+            </div>
+            <div class="menu-nav menu-nav--compact">
+              <button type="button" class="menu-btn menu-btn--primary" data-action="retry">
+                <span class="menu-btn__label">Retry Stage</span>
+              </button>
+              <button type="button" class="menu-btn" data-action="levels">
+                <span class="menu-btn__label">Level Selection</span>
+              </button>
+              <button type="button" class="menu-btn" data-action="back">
+                <span class="menu-btn__label">Main Menu</span>
+              </button>
+            </div>
+          </section>
         </div>
       </div>
     </div>
@@ -277,6 +300,7 @@
       <div class="telemetry-strip" aria-live="polite">
         <span class="tel-pill">SCORE <strong id="telScore">0</strong></span>
         <span class="tel-pill">COMBO <strong id="telCombo">0 (1.0×)</strong></span>
+        <span class="tel-pill tel-pill--integrity">INT <strong id="telIntegrity">5/5</strong></span>
         <span class="tel-pill">ACC <strong id="telAccuracy">0%</strong></span>
         <span class="tel-pill">ORBS <strong id="telOrbs">0 · 0 done</strong></span>
         <span class="tel-pill tel-pill--pitch">LAST <strong id="telPitch">—</strong></span>

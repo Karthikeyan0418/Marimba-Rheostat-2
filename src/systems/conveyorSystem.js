@@ -15,6 +15,8 @@
    */
   function createConveyorSystem() {
     let lanes = new Map();
+    let obstacles = [];
+    let levelBpm = 96;
     let spawnQueue = [];
     let activeBeads = [];
     let levelTimeSec = 0;
@@ -34,6 +36,7 @@
         spawned: 0,
         active: 0,
         resolved: 0,
+        collisions: 0,
         rerouted: 0,
         reversals: 0,
         byQuality: { PERFECT: 0, GOOD: 0, OFF_TUNE: 0 },
@@ -94,6 +97,7 @@
 
     function loadLevel(levelConfig) {
       lanes = new Map();
+      obstacles = [];
       spawnQueue = [];
       activeBeads = [];
       levelTimeSec = 0;
@@ -106,7 +110,9 @@
         return;
       }
 
-      secPerBeat = 60 / (levelConfig.bpm || 96);
+      levelBpm = levelConfig.bpm || 96;
+      secPerBeat = 60 / levelBpm;
+      obstacles = Array.isArray(levelConfig.obstacles) ? levelConfig.obstacles.slice() : [];
 
       levelConfig.conveyors.forEach(function (laneCfg) {
         const lane = NS.ConveyorEntity.createLane(laneCfg);
@@ -236,6 +242,8 @@
       const onBeadSpawn = typeof ctx.onBeadSpawn === "function" ? ctx.onBeadSpawn : null;
       const onDirectionChange = typeof ctx.onDirectionChange === "function" ? ctx.onDirectionChange : null;
       const onBeadReroute = typeof ctx.onBeadReroute === "function" ? ctx.onBeadReroute : null;
+      const onObstacleCollision = typeof ctx.onObstacleCollision === "function" ? ctx.onObstacleCollision : null;
+      const clockTimeSec = typeof ctx.timeSec === "number" ? ctx.timeSec : levelTimeSec;
 
       levelTimeSec += dt;
 
@@ -336,9 +344,9 @@
         bead.currentSpeed += (targetSpeed - bead.currentSpeed) * dampingAlpha;
         bead.speed = bead.currentSpeed;
 
-        // Sub-step if moving very fast so nodes/bars are never tunneled
+        // Sub-step finely (<= 8px) so fast orbs never tunnel through closed gates or nodes
         const totalDelta = bead.currentSpeed * dt;
-        const steps = Math.max(1, Math.min(4, Math.ceil(Math.abs(totalDelta) / 14)));
+        const steps = Math.max(1, Math.min(8, Math.ceil(Math.abs(totalDelta) / 8)));
         const stepDelta = totalDelta / steps;
         let removed = false;
 
@@ -387,6 +395,37 @@
                 }
               }
             }
+          }
+
+          // Swept obstacle collision detection (closed gates, bumpers, interference coils)
+          for (let o = 0; o < obstacles.length; o += 1) {
+            const obs = obstacles[o];
+            if (NS.CollisionSystem.checkBeadObstacleCollision(bead, obs, clockTimeSec, levelBpm)) {
+              if (bead.collidedObstacleIds) {
+                bead.collidedObstacleIds.add(obs.id);
+              }
+              bead.result = "COLLISION";
+              bead.state = NS.BeadState.REMOVED;
+              stats.collisions += 1;
+              recordHistory({
+                id: bead.id,
+                laneId: bead.laneId,
+                note: obs.type.toUpperCase(),
+                quality: "COLLISION",
+                struckHz: 0,
+                ageSec: Number(bead.ageSec.toFixed(2)),
+                rerouteCount: bead.rerouteCount,
+                reversalCount: bead.reversalCount,
+              });
+              if (onObstacleCollision) {
+                onObstacleCollision(obs, bead);
+              }
+              removed = true;
+              break;
+            }
+          }
+          if (removed) {
+            break;
           }
 
           // Destination detection (real circle-vs-AABB bar collision + endpoint sweep)
@@ -440,6 +479,7 @@
         spawned: stats.spawned,
         active: stats.active,
         resolved: stats.resolved,
+        collisions: stats.collisions,
         rerouted: stats.rerouted,
         reversals: stats.reversals,
         byQuality: Object.assign({}, stats.byQuality),

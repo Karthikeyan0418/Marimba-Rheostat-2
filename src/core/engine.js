@@ -81,6 +81,7 @@
         accuracy: accuracy,
         integrity: run.integrity,
         integrityMax: run.integrityMax,
+        collisions: run.collisions || 0,
         tracking: tracking,
         lastStrike: lastStrike,
         activeNode: activeNode ? {
@@ -296,6 +297,7 @@
         return;
       }
       conveyorSystem.update(dt, {
+        timeSec: visualTimeSec,
         nodes: nodes,
         onBeadSpawn: function (lane, bead) {
           renderer.notifyBeadSpawn(lane, bead);
@@ -310,6 +312,18 @@
           renderer.notifyBeadReroute(fromLane, toLane, bead, node);
           audio.playEvent("switch");
           emitChange("reroute");
+        },
+        onObstacleCollision: function (obs, bead) {
+          progression.recordObstacleCollision();
+          renderer.notifyObstacleCollision(obs, bead);
+          audio.playEvent("collision");
+          emitChange("collision");
+          if (progression.isFailed()) {
+            fsm.transition(NS.GameState.GAME_OVER, {
+              reason: "Conveyor integrity depleted by obstacle collisions.",
+              obstacleId: obs.id,
+            });
+          }
         },
         onNodeHit: function (node, bead, effect) {
           renderer.notifyNodeHit(node, bead, effect);
@@ -421,10 +435,22 @@
       return motionEnabled;
     }
 
+    function retryCurrentLevel() {
+      if (!currentLevel) {
+        return false;
+      }
+      loadLevel(currentLevel.id);
+      if (fsm.getCurrent() === NS.GameState.GAME_OVER || fsm.getCurrent() === NS.GameState.LEVEL_COMPLETE) {
+        fsm.transition(NS.GameState.LEVEL_INTRO, { levelId: currentLevel.id });
+      }
+      return fsm.transition(NS.GameState.PLAYING);
+    }
+
     return {
       bootVerification: bootVerification,
       bootShowcase: bootShowcase,
       loadLevel: loadLevel,
+      retryCurrentLevel: retryCurrentLevel,
       step: step,
       renderFrame: renderFrame,
       startLoop: startLoop,

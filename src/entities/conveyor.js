@@ -127,6 +127,7 @@
       reversalCount: 0,
       trail: [],
       triggeredNodeIds: new Set(),
+      collidedObstacleIds: new Set(),
     };
   }
 
