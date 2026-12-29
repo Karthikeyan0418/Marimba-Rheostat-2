@@ -20,6 +20,7 @@
     const levelGrid = document.getElementById("levelGrid");
     const settingMotionBtn = document.getElementById("settingMotionBtn");
     const settingMuteBtn = document.getElementById("settingMuteBtn");
+    const hudMuteBtn = document.getElementById("hudMuteBtn");
     const settingVolumeRange = document.getElementById("settingVolumeRange");
     const settingVolumeValue = document.getElementById("settingVolumeValue");
     const settingResetBtn = document.getElementById("settingResetBtn");
@@ -173,6 +174,10 @@
       if (settingMuteBtn) {
         settingMuteBtn.textContent = muted ? "Muted" : "Unmuted";
         settingMuteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+      }
+      if (hudMuteBtn) {
+        hudMuteBtn.textContent = muted ? "Sound: Off" : "Sound: On";
+        hudMuteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
       }
       const pct = Math.round(engine.systems.audio.getVolume() * 100);
       if (settingVolumeRange) {
@@ -531,6 +536,14 @@
 
     if (settingMuteBtn) {
       settingMuteBtn.addEventListener("click", function () {
+        engine.systems.audio.unlock();
+        engine.systems.audio.toggleMute();
+        syncSettingsUI();
+      });
+    }
+
+    if (hudMuteBtn) {
+      hudMuteBtn.addEventListener("click", function () {
         engine.systems.audio.unlock();
         engine.systems.audio.toggleMute();
         syncSettingsUI();

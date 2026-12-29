@@ -347,7 +347,9 @@
         onDampenerPhaseChange: function (newPhase) {
           if (newPhase === "ACTIVE") {
             draggingNodeId = null;
-            audio.playEvent("switch");
+            audio.playEvent("dampener_active");
+          } else if (newPhase === "WARN") {
+            audio.playEvent("dampener_warn");
           }
           emitChange("dampener");
         },
@@ -387,7 +389,7 @@
           }
           if (currentLevel && currentLevel.objective && progression.getTunedHits() >= currentLevel.objective.targetHits) {
             const summary = progression.finalizeLevel(currentLevel);
-            audio.playEvent("switch");
+            audio.playEvent("level_complete");
             emitChange("win");
             fsm.transition(NS.GameState.LEVEL_COMPLETE, summary);
             return;

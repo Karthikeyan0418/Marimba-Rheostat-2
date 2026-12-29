@@ -115,6 +115,30 @@
           freq = 660;
           dur = 0.075;
           amp = volume * 0.09;
+        } else if (sfxId === "conveyor_speed") {
+          freq = 220 + Math.max(0.25, Math.min(2.5, pitchHint || 1)) * 90;
+          dur = 0.055;
+          amp = volume * 0.05;
+        } else if (sfxId === "dampener_warn") {
+          osc.type = "triangle";
+          freq = 520;
+          dur = 0.14;
+          amp = volume * 0.1;
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(390, now + dur);
+        } else if (sfxId === "dampener_active") {
+          osc.type = "sine";
+          freq = 310;
+          dur = 0.24;
+          amp = volume * 0.13;
+          osc.frequency.setValueAtTime(310, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + dur);
+        } else if (sfxId === "level_complete") {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach(function (hz, idx) {
+            playBarNote(hz, 0.75, 0.1 + idx * 0.05);
+          });
+          return;
         } else if (sfxId === "collision") {
           osc.type = "sawtooth";
           freq = 175;
@@ -124,7 +148,7 @@
           osc.frequency.exponentialRampToValueAtTime(68, now + dur);
         }
 
-        if (sfxId !== "collision") {
+        if (sfxId !== "collision" && sfxId !== "dampener_warn" && sfxId !== "dampener_active") {
           osc.frequency.setValueAtTime(freq, now);
         }
         g.gain.setValueAtTime(0.0001, now);
