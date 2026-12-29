@@ -77,6 +77,11 @@
       const key = event.key;
       if (key === " " || key === "p" || key === "P" || key === "Escape") {
         callbacks.onCommand({ type: "TOGGLE_PAUSE", key: key });
+      } else if (key === "Tab") {
+        if (typeof event.preventDefault === "function") {
+          event.preventDefault();
+        }
+        callbacks.onCommand({ type: "CYCLE_OR_TOGGLE", direction: event.shiftKey ? -1 : 1 });
       } else if (key === "m" || key === "M") {
         callbacks.onCommand({ type: "TOGGLE_MUTE" });
       } else if (key === "r" || key === "R") {
@@ -95,6 +100,18 @@
       }
     }
 
+    function onWheel(event) {
+      if (!callbacks.onCommand) {
+        return;
+      }
+      const pt = toLogicalPoint(event);
+      const delta = event.deltaY < 0 ? 0.05 : -0.05;
+      callbacks.onCommand({ type: "POINTER_WHEEL", x: pt.x, y: pt.y, delta: delta });
+      if (typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+    }
+
     function mount() {
       if (mounted || !canvas) {
         return;
@@ -103,6 +120,7 @@
       canvas.addEventListener("pointermove", onPointerMove);
       canvas.addEventListener("pointerup", onPointerUp);
       canvas.addEventListener("pointercancel", onPointerUp);
+      canvas.addEventListener("wheel", onWheel, { passive: false });
       global.addEventListener("keydown", onKeyDown);
       mounted = true;
     }
@@ -115,6 +133,7 @@
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
+      canvas.removeEventListener("wheel", onWheel);
       global.removeEventListener("keydown", onKeyDown);
       mounted = false;
     }

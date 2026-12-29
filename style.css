@@ -1132,6 +1132,47 @@ body {
   display: none;
 }
 
+.telemetry-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid rgba(255, 211, 122, 0.16);
+}
+
+.tel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 211, 122, 0.24);
+  background: rgba(16, 9, 32, 0.72);
+  font-size: 0.7rem;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.tel-pill strong {
+  color: var(--brass-bright);
+  font-weight: 800;
+}
+
+.tel-pill--pitch strong {
+  color: var(--neon-emerald);
+}
+
+.tel-pill--node {
+  border-color: rgba(56, 228, 255, 0.38);
+  color: var(--neon-cyan);
+}
+
+.telemetry-strip .preset-btn {
+  margin-left: auto;
+}
+
 .conveyor-controls__top {
   display: flex;
   flex-wrap: wrap;

@@ -244,6 +244,13 @@
               lane.marimbaBar.idealCharge,
               lane.marimbaBar.tolerance
             );
+            const pitchOffset = typeof bead.pitchOffset === "number" ? bead.pitchOffset : 0;
+            const chargeDelta = bead.charge - lane.marimbaBar.idealCharge;
+            const detuneSemitones = evalRes.quality === "PERFECT" ? 0 : Math.round(pitchOffset * 0.5 + chargeDelta * 6);
+            evalRes.pitchOffset = detuneSemitones;
+            evalRes.struckHz = Number((lane.marimbaBar.frequencyHz * Math.pow(2, detuneSemitones / 12)).toFixed(2));
+            evalRes.charge = bead.charge;
+            evalRes.tendency = chargeDelta < -lane.marimbaBar.tolerance ? "FLAT" : chargeDelta > lane.marimbaBar.tolerance ? "SHARP" : "IN TUNE";
             bead.result = evalRes.quality;
             bead.state = NS.BeadState.RESOLVED;
             if (onBarStrike) {
@@ -283,9 +290,16 @@
       };
     }
 
+    function syncRheostatCoupling(nodes) {
+      if (NS.RheostatEntity && typeof NS.RheostatEntity.applyLaneCoupling === "function") {
+        NS.RheostatEntity.applyLaneCoupling(Array.from(lanes.values()), nodes || [], globalSpeedMult);
+      }
+    }
+
     return {
       loadLevel: loadLevel,
       update: update,
+      syncRheostatCoupling: syncRheostatCoupling,
       setGlobalSpeed: setGlobalSpeed,
       getGlobalSpeed: function () { return globalSpeedMult; },
       setLaneSpeed: setLaneSpeed,

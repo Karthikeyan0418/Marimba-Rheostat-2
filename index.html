@@ -272,8 +272,16 @@
       </div>
     </section>
 
-    <!-- Interactive Conveyor Belt Controls (visible during PLAYING / PAUSED) -->
+    <!-- Interactive Conveyor Belt & Rheostat Telemetry Controls (visible during PLAYING / PAUSED) -->
     <section id="conveyorControls" class="conveyor-controls" aria-label="Conveyor belt speed and direction controls" hidden>
+      <div class="telemetry-strip" aria-live="polite">
+        <span class="tel-pill">SCORE <strong id="telScore">0</strong></span>
+        <span class="tel-pill">COMBO <strong id="telCombo">0 (1.0×)</strong></span>
+        <span class="tel-pill">ACC <strong id="telAccuracy">0%</strong></span>
+        <span class="tel-pill tel-pill--pitch">LAST <strong id="telPitch">—</strong></span>
+        <span class="tel-pill tel-pill--node" id="telNode">NODE [1] R 30% · 1.12×</span>
+        <button type="button" id="resetRheostatsBtn" class="preset-btn">Reset Nodes (R)</button>
+      </div>
       <div class="conveyor-controls__top">
         <span class="dock-label">Belt Controls</span>
         <div class="speed-global">

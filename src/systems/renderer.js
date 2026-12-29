@@ -44,6 +44,7 @@
       beads: [],
       particles: [],
       rings: [],
+      callouts: [],
       barPulses: {},
       nodePulses: {},
       spawnTimer: 0.15,
@@ -962,18 +963,34 @@
       ctx.fillStyle = accent;
       ctx.fill();
 
-      // Node type badge + live value percentage pill
+      // Node type badge + Pitch offset badge above housing
       const label = node.type === "booster" ? "BOOST" : node.type === "damper" ? "DAMP" : "ATTEN";
-      U.drawGlassBadge(ctx, nx, ny - halfTrack - 28, label, { borderColor: accent, minWidth: 48 });
+      const pitchSt = NS.RheostatEntity.getPitchOffsetSemitones(node);
+      const pitchText = pitchSt > 0 ? "+" + pitchSt + "st" : pitchSt < 0 ? pitchSt + "st" : "0st";
+      U.drawGlassBadge(ctx, nx, ny - halfTrack - 28, label + " · " + pitchText, {
+        borderColor: accent,
+        minWidth: 74,
+      });
 
-      const pct = Math.round(node.value * 100) + "%";
-      U.drawGlassBadge(
-        ctx,
-        nx,
-        ny + halfTrack + 26,
-        node.keyBinding ? "[" + node.keyBinding + "] " + pct : pct,
-        { borderColor: isHighlighted ? "#ffffff" : "rgba(255, 211, 122, 0.45)", textColor: theme.brassBright, minWidth: 58 }
-      );
+      // Live Resistance (R %) & Coupled Conveyor Speed readout below housing
+      const resistancePct = Math.round(NS.RheostatEntity.getResistance(node) * 100);
+      const speedMult = typeof node.coupledSpeedMult === "number" ? node.coupledSpeedMult : 1.0;
+      const speedColor = U.getSpeedColor(speedMult, theme);
+      const rLabel = (node.keyBinding ? "[" + node.keyBinding + "] " : "") + "R " + resistancePct + "%";
+
+      U.drawGlassBadge(ctx, nx, ny + halfTrack + 24, rLabel, {
+        borderColor: isHighlighted ? "#ffffff" : accent,
+        textColor: theme.ivory,
+        minWidth: 66,
+      });
+
+      const speedText = speedMult.toFixed(2).replace(/(\.\d)0$/, "$1") + "× · " + (node.coupledSpeedPxPerSec || 120);
+      U.drawGlassBadge(ctx, nx, ny + halfTrack + 42, speedText, {
+        borderColor: speedColor,
+        textColor: speedColor,
+        minWidth: 74,
+        height: 14,
+      });
 
       ctx.restore();
     }
@@ -1082,6 +1099,7 @@
         beads: [],
         particles: [],
         rings: [],
+        callouts: [],
         barPulses: {},
         nodePulses: {},
         spawnTimer: 0.15,
@@ -1262,6 +1280,25 @@
         p.vy += (p.note ? -12 : 95) * dt;
         return p.life > 0;
       });
+      showcase.callouts = (showcase.callouts || []).filter(function (c) {
+        c.life -= dt * 1.05;
+        c.y += c.vy * dt;
+        return c.life > 0;
+      });
+    }
+
+    function spawnCallout(x, y, text, color) {
+      if (!showcase.callouts) {
+        showcase.callouts = [];
+      }
+      showcase.callouts.push({
+        x: x,
+        y: y,
+        vy: -28,
+        text: text,
+        color: color,
+        life: 1.0,
+      });
     }
 
     function notifyNodeHit(node, bead) {
@@ -1279,14 +1316,21 @@
 
     function notifyBarStrike(lane, bead, evalRes) {
       if (!lane || !lane.marimbaBar) return;
-      const color = evalRes && evalRes.quality === "PERFECT"
+      const quality = (evalRes && evalRes.quality) || "GOOD";
+      const color = quality === "PERFECT"
         ? theme.neonEmerald
-        : evalRes && evalRes.quality === "GOOD"
+        : quality === "GOOD"
           ? theme.neonGold
           : theme.neonMagenta;
       showcase.barPulses[lane.id] = 1;
       spawnRipple(lane.marimbaBar.x, lane.marimbaBar.y, color, 68);
       spawnBurst(lane.marimbaBar.x, lane.marimbaBar.y, color, 11, true);
+
+      const noteLabel = lane.marimbaBar.note || "";
+      const tag = quality === "OFF_TUNE" && evalRes && evalRes.tendency
+        ? "OFF · " + evalRes.tendency
+        : quality + (noteLabel ? " · " + noteLabel : "");
+      spawnCallout(lane.marimbaBar.x - 10, lane.marimbaBar.y - lane.marimbaBar.height / 2 - 28, tag, color);
     }
 
     function renderLayerEntities(rc) {
@@ -1361,6 +1405,20 @@
           ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+      });
+
+      // Rising pitch/judgment callouts over struck marimba bars
+      (showcase.callouts || []).forEach(function (c) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, c.life * 1.2));
+        U.drawGlassBadge(ctx, c.x, c.y, c.text, {
+          borderColor: c.color,
+          textColor: c.color,
+          minWidth: 86,
+          height: 18,
+          font: '800 10px ui-monospace, Menlo, Consolas, monospace',
+        });
         ctx.restore();
       });
     }

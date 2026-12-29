@@ -33,6 +33,12 @@
     const globalSpeedRange = document.getElementById("globalSpeedRange");
     const globalSpeedValue = document.getElementById("globalSpeedValue");
     const speedPresetBtns = Array.from(document.querySelectorAll ? document.querySelectorAll("[data-speed-preset]") : []);
+    const telScore = document.getElementById("telScore");
+    const telCombo = document.getElementById("telCombo");
+    const telAccuracy = document.getElementById("telAccuracy");
+    const telPitch = document.getElementById("telPitch");
+    const telNode = document.getElementById("telNode");
+    const resetRheostatsBtn = document.getElementById("resetRheostatsBtn");
 
     let resetArmed = false;
 
@@ -243,6 +249,40 @@
       });
     }
 
+    function syncTelemetryUI() {
+      if (!engine.getTelemetrySnapshot) {
+        return;
+      }
+      const tel = engine.getTelemetrySnapshot();
+      if (telScore) {
+        telScore.textContent = String(tel.score);
+      }
+      if (telCombo) {
+        telCombo.textContent = tel.combo + " (" + formatMult(tel.multiplier) + ")";
+      }
+      if (telAccuracy) {
+        telAccuracy.textContent = Math.round((tel.accuracy || 0) * 100) + "%";
+      }
+      if (telPitch) {
+        if (tel.lastStrike) {
+          const st = tel.lastStrike.pitchOffset;
+          const stText = st > 0 ? "+" + st + "st" : st < 0 ? st + "st" : "0st";
+          telPitch.textContent =
+            tel.lastStrike.note + " " + Math.round(tel.lastStrike.struckHz || 0) + "Hz (" + stText + ")";
+        } else {
+          telPitch.textContent = "—";
+        }
+      }
+      if (telNode && tel.activeNode) {
+        const n = tel.activeNode;
+        const label = n.type === "diverter"
+          ? "PATH " + (Math.round(n.value) % 2 === 0 ? "B1" : "B2")
+          : "R " + Math.round(n.resistance * 100) + "% · " + formatMult(n.coupledSpeedMult || 1);
+        telNode.textContent =
+          "NODE " + (n.keyBinding ? "[" + n.keyBinding + "] " : "") + n.type.toUpperCase() + " · " + label;
+      }
+    }
+
     function syncState(state) {
       layer.setAttribute("data-state", state);
       panels.forEach(function (panel) {
@@ -254,6 +294,7 @@
         conveyorControls.hidden = !showControls;
         if (showControls) {
           renderConveyorControls();
+          syncTelemetryUI();
         }
       }
       if (state === GameState.LEVEL_SELECT) {
@@ -389,6 +430,23 @@
       });
     });
 
+    if (resetRheostatsBtn) {
+      resetRheostatsBtn.addEventListener("click", function () {
+        if (typeof engine.resetRheostats === "function") {
+          engine.resetRheostats();
+        }
+      });
+    }
+
+    const unsubscribeChange = typeof engine.subscribeChange === "function"
+      ? engine.subscribeChange(function (reason) {
+          syncTelemetryUI();
+          if (reason !== "strike" && reason !== "select" && conveyorControls && !conveyorControls.hidden) {
+            renderConveyorControls();
+          }
+        })
+      : function () {};
+
     // Keyboard navigation: Escape returns to menu, Enter starts from menu
     global.addEventListener("keydown", function (event) {
       const state = engine.getState();
@@ -419,13 +477,18 @@
 
     syncState(engine.getState());
     syncSettingsUI();
+    syncTelemetryUI();
 
     return {
       syncState: syncState,
       syncSettingsUI: syncSettingsUI,
+      syncTelemetryUI: syncTelemetryUI,
       renderConveyorControls: renderConveyorControls,
       handleAction: handleAction,
-      destroy: unsubscribe,
+      destroy: function () {
+        unsubscribe();
+        unsubscribeChange();
+      },
     };
   }
 

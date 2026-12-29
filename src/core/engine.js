@@ -23,6 +23,8 @@
     let nodes = [];
     let selectedNodeId = null;
     let draggingNodeId = null;
+    let lastStrike = null;
+    const changeListeners = new Set();
     let rafId = null;
     let lastTimestamp = 0;
     let accumulator = 0;
@@ -49,6 +51,66 @@
       }
     }
 
+    function emitChange(reason) {
+      const snap = getTelemetrySnapshot();
+      changeListeners.forEach(function (fn) {
+        fn(reason, snap);
+      });
+    }
+
+    function applyRheostatCoupling(reason) {
+      conveyorSystem.syncRheostatCoupling(nodes);
+      emitChange(reason || "rheostat");
+    }
+
+    function setCursor(mode) {
+      if (canvas && canvas.style) {
+        canvas.style.cursor = mode;
+      }
+    }
+
+    function getTelemetrySnapshot() {
+      const run = progression.getRunSnapshot();
+      const accuracy = progression.getAccuracy();
+      const activeNode = nodes.find(function (n) { return n.id === selectedNodeId; }) || nodes[0] || null;
+      return {
+        score: run.score,
+        combo: run.combo,
+        multiplier: run.multiplier,
+        accuracy: accuracy,
+        integrity: run.integrity,
+        integrityMax: run.integrityMax,
+        lastStrike: lastStrike,
+        activeNode: activeNode ? {
+          id: activeNode.id,
+          type: activeNode.type,
+          keyBinding: activeNode.keyBinding,
+          value: activeNode.value,
+          resistance: NS.RheostatEntity.getResistance(activeNode),
+          pitchOffset: NS.RheostatEntity.getPitchOffsetSemitones(activeNode),
+          coupledSpeedMult: activeNode.coupledSpeedMult,
+          coupledSpeedPxPerSec: activeNode.coupledSpeedPxPerSec,
+        } : null,
+      };
+    }
+
+    function resetRheostats() {
+      nodes.forEach(function (n) {
+        NS.RheostatEntity.resetNode(n);
+      });
+      applyRheostatCoupling("reset");
+      audio.playEvent("switch");
+      renderFrame();
+    }
+
+    function resetRunStats() {
+      if (currentLevel) {
+        progression.resetRun(currentLevel);
+      }
+      lastStrike = null;
+      emitChange("reset_run");
+    }
+
     function findNodeAtPoint(x, y) {
       for (let i = nodes.length - 1; i >= 0; i -= 1) {
         if (NS.CollisionSystem.hitTestNodeHandle(x, y, nodes[i])) {
@@ -66,7 +128,12 @@
       const ratio = node.orientation === "horizontal"
         ? (x - (node.position.x - half)) / node.trackLength
         : (node.position.y + half - y) / node.trackLength;
+      const prev = node.value;
       NS.RheostatEntity.setValue(node, ratio);
+      if (node.value !== prev) {
+        applyRheostatCoupling("drag");
+        audio.playEvent("tune_tick", node.value);
+      }
     }
 
     function handleCommand(command) {
@@ -93,48 +160,87 @@
       if (command.type === "POINTER_MOVE") {
         const hit = findNodeAtPoint(command.x, command.y);
         nodes.forEach(function (n) { n.hovered = Boolean(hit && n.id === hit.id); });
+        setCursor(hit ? (hit.type === NS.RheostatType.DIVERTER ? "pointer" : "grab") : "default");
         updateLaneHover(command.x, command.y);
       } else if (command.type === "POINTER_DOWN") {
+        audio.unlock();
         const hit = findNodeAtPoint(command.x, command.y);
         nodes.forEach(function (n) { n.selected = Boolean(hit && n.id === hit.id); });
         if (hit) {
           selectedNodeId = hit.id;
           if (hit.type === NS.RheostatType.DIVERTER) {
             NS.RheostatEntity.setValue(hit, Math.round(hit.value) + 1);
+            applyRheostatCoupling("toggle");
+            audio.playEvent("switch");
             draggingNodeId = null;
+            setCursor("pointer");
           } else {
             draggingNodeId = hit.id;
+            setCursor("grabbing");
             updateSliderFromPointer(hit, command.x, command.y);
           }
+          emitChange("select");
         } else {
           selectedNodeId = null;
           draggingNodeId = null;
+          setCursor("default");
         }
       } else if (command.type === "POINTER_DRAG" && draggingNodeId) {
         const node = nodes.find(function (n) { return n.id === draggingNodeId; });
         updateSliderFromPointer(node, command.x, command.y);
       } else if (command.type === "POINTER_UP") {
         draggingNodeId = null;
+        const hit = findNodeAtPoint(command.x, command.y);
+        setCursor(hit ? (hit.type === NS.RheostatType.DIVERTER ? "pointer" : "grab") : "default");
+      } else if (command.type === "POINTER_WHEEL") {
+        audio.unlock();
+        const hit = findNodeAtPoint(command.x, command.y);
+        if (hit) {
+          selectedNodeId = hit.id;
+          nodes.forEach(function (n) { n.selected = n.id === hit.id; });
+          if (hit.type === NS.RheostatType.DIVERTER) {
+            NS.RheostatEntity.setValue(hit, Math.round(hit.value) + (command.delta > 0 ? 1 : -1));
+            audio.playEvent("switch");
+          } else {
+            NS.RheostatEntity.setValue(hit, hit.value + command.delta);
+            audio.playEvent("tune_tick", hit.value);
+          }
+          applyRheostatCoupling("wheel");
+        }
+      } else if (command.type === "RESTART_LEVEL") {
+        resetRheostats();
       } else if (command.type === "SELECT_NODE_KEY") {
         const match = nodes.find(function (n) { return n.keyBinding === command.key; });
         if (match) {
           selectedNodeId = match.id;
           nodes.forEach(function (n) { n.selected = n.id === match.id; });
+          audio.playEvent("tune_tick", match.value);
+          emitChange("select");
         }
       } else if (command.type === "ADJUST_NODE") {
+        audio.unlock();
         const target = nodes.find(function (n) { return n.id === selectedNodeId; }) || nodes[0];
-        if (target && target.type !== NS.RheostatType.DIVERTER) {
-          NS.RheostatEntity.setValue(target, target.value + command.delta);
+        if (target) {
+          selectedNodeId = target.id;
+          nodes.forEach(function (n) { n.selected = n.id === target.id; });
+          if (target.type !== NS.RheostatType.DIVERTER) {
+            NS.RheostatEntity.setValue(target, target.value + command.delta);
+            applyRheostatCoupling("key");
+            audio.playEvent("tune_tick", target.value);
+          }
         }
       } else if (command.type === "CYCLE_OR_TOGGLE") {
         const target = nodes.find(function (n) { return n.id === selectedNodeId; });
         if (target && target.type === NS.RheostatType.DIVERTER) {
           NS.RheostatEntity.setValue(target, Math.round(target.value) + 1);
+          applyRheostatCoupling("toggle");
+          audio.playEvent("switch");
         } else if (nodes.length > 0) {
           const idx = nodes.findIndex(function (n) { return n.id === selectedNodeId; });
           const nextIdx = (idx + command.direction + nodes.length) % nodes.length;
           selectedNodeId = nodes[nextIdx].id;
           nodes.forEach(function (n, i) { n.selected = i === nextIdx; });
+          emitChange("select");
         }
       }
     }
@@ -154,8 +260,14 @@
       nodes = level.rheostats.map(function (cfg) {
         return NS.RheostatEntity.createNode(cfg);
       });
+      selectedNodeId = nodes.length > 0 ? nodes[0].id : null;
+      if (nodes.length > 0) {
+        nodes[0].selected = true;
+      }
+      lastStrike = null;
       conveyorSystem.loadLevel(level);
       progression.resetRun(level);
+      applyRheostatCoupling("load");
       return true;
     }
 
@@ -185,13 +297,22 @@
         nodes: nodes,
         onNodeHit: function (node, bead, effect) {
           renderer.notifyNodeHit(node, bead, effect);
-          audio.playEvent("node_hit");
+          audio.playEvent("node_hit", effect ? effect.pitchDelta : 0);
         },
         onBarStrike: function (lane, bead, evalRes) {
           renderer.notifyBarStrike(lane, bead, evalRes);
+          progression.recordOutcome(evalRes.quality);
+          lastStrike = {
+            note: lane.marimbaBar ? lane.marimbaBar.note : "",
+            quality: evalRes.quality,
+            tendency: evalRes.tendency,
+            struckHz: evalRes.struckHz,
+            pitchOffset: evalRes.pitchOffset,
+          };
           if (lane.marimbaBar) {
-            audio.playBarNote(lane.marimbaBar.frequencyHz, bead.charge, bead.damping);
+            audio.playBarNote(evalRes.struckHz || lane.marimbaBar.frequencyHz, bead.charge, bead.damping);
           }
+          emitChange("strike");
         },
       });
     }
@@ -301,6 +422,14 @@
       setGlobalSpeed: function (mult) { return conveyorSystem.setGlobalSpeed(mult); },
       toggleLaneDirection: function (laneId) { return conveyorSystem.toggleLaneDirection(laneId); },
       getConveyorSnapshot: function () { return conveyorSystem.getSnapshot(); },
+      getTelemetrySnapshot: getTelemetrySnapshot,
+      getNodes: function () { return nodes.slice(); },
+      resetRheostats: resetRheostats,
+      resetRunStats: resetRunStats,
+      subscribeChange: function (fn) {
+        changeListeners.add(fn);
+        return function () { changeListeners.delete(fn); };
+      },
       mountInput: input.mount,
       unmountInput: input.unmount,
       systems: Object.freeze({
